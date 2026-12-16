@@ -54,4 +54,14 @@ public final class ReportPayloads {
             Map<String, Integer> units
     ) {
     }
+
+    public record TransportReport(
+            VillageRef origin,
+            VillageRef target,
+            long wood,
+            long stone,
+            long iron,
+            boolean trade
+    ) {
+    }
 }

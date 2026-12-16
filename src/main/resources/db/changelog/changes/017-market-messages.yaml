@@ -1,0 +1,104 @@
+databaseChangeLog:
+  - changeSet:
+      id: 017-market-messages
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_transport
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_transport } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: origin_village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: target_village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: status, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: wood, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: stone, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: iron, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: merchants, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: sent_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: arrives_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: trade, type: BOOLEAN, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_transport, baseColumnNames: world_id, referencedTableName: game_world, referencedColumnNames: id, constraintName: fk_game_transport_world, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_transport, baseColumnNames: origin_village_id, referencedTableName: game_village, referencedColumnNames: id, constraintName: fk_game_transport_origin, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_transport, baseColumnNames: target_village_id, referencedTableName: game_village, referencedColumnNames: id, constraintName: fk_game_transport_target, onDelete: CASCADE }
+        - createIndex: { tableName: game_transport, indexName: idx_game_transport_arrives, columns: [ { column: { name: arrives_at } } ] }
+        - createIndex: { tableName: game_transport, indexName: idx_game_transport_origin, columns: [ { column: { name: origin_village_id } } ] }
+        - createIndex: { tableName: game_transport, indexName: idx_game_transport_target, columns: [ { column: { name: target_village_id } } ] }
+
+        - createTable:
+            tableName: game_market_offer
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_market_offer } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: offer_resource, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: offer_amount, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: want_resource, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: want_amount, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: merchants, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: version, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_market_offer, baseColumnNames: world_id, referencedTableName: game_world, referencedColumnNames: id, constraintName: fk_game_market_offer_world, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_market_offer, baseColumnNames: village_id, referencedTableName: game_village, referencedColumnNames: id, constraintName: fk_game_market_offer_village, onDelete: CASCADE }
+        - createIndex: { tableName: game_market_offer, indexName: idx_game_market_offer_world, columns: [ { column: { name: world_id } }, { column: { name: created_at } } ] }
+        - createIndex: { tableName: game_market_offer, indexName: idx_game_market_offer_village, columns: [ { column: { name: village_id } } ] }
+
+        - createTable:
+            tableName: game_message_thread
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_message_thread } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: subject, type: VARCHAR(100), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: last_message_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_message_thread, baseColumnNames: world_id, referencedTableName: game_world, referencedColumnNames: id, constraintName: fk_game_message_thread_world, onDelete: CASCADE }
+
+        - createTable:
+            tableName: game_message_participant
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_message_participant } }
+              - column: { name: thread_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: last_read_at, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: archived, type: BOOLEAN, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_message_participant, baseColumnNames: thread_id, referencedTableName: game_message_thread, referencedColumnNames: id, constraintName: fk_game_message_participant_thread, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_message_participant, baseColumnNames: player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_message_participant_player, onDelete: CASCADE }
+        - addUniqueConstraint: { tableName: game_message_participant, columnNames: "thread_id, player_id", constraintName: uk_game_message_participant }
+        - createIndex: { tableName: game_message_participant, indexName: idx_game_message_participant_player, columns: [ { column: { name: player_id } } ] }
+
+        - createTable:
+            tableName: game_message
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_message } }
+              - column: { name: thread_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: author_player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: body, type: VARCHAR(5000), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_message, baseColumnNames: thread_id, referencedTableName: game_message_thread, referencedColumnNames: id, constraintName: fk_game_message_thread, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_message, baseColumnNames: author_player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_message_author, onDelete: CASCADE }
+        - createIndex: { tableName: game_message, indexName: idx_game_message_thread, columns: [ { column: { name: thread_id } }, { column: { name: created_at } } ] }
+
+        - createTable:
+            tableName: game_forum_topic
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_forum_topic } }
+              - column: { name: tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: title, type: VARCHAR(100), constraints: { nullable: false } }
+              - column: { name: author_player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: last_post_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_forum_topic, baseColumnNames: tribe_id, referencedTableName: game_tribe, referencedColumnNames: id, constraintName: fk_game_forum_topic_tribe, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_forum_topic, baseColumnNames: author_player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_forum_topic_author, onDelete: CASCADE }
+        - createIndex: { tableName: game_forum_topic, indexName: idx_game_forum_topic_tribe, columns: [ { column: { name: tribe_id } } ] }
+
+        - createTable:
+            tableName: game_forum_post
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_forum_post } }
+              - column: { name: topic_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: author_player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: body, type: VARCHAR(5000), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_forum_post, baseColumnNames: topic_id, referencedTableName: game_forum_topic, referencedColumnNames: id, constraintName: fk_game_forum_post_topic, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_forum_post, baseColumnNames: author_player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_forum_post_author, onDelete: CASCADE }
+        - createIndex: { tableName: game_forum_post, indexName: idx_game_forum_post_topic, columns: [ { column: { name: topic_id } }, { column: { name: created_at } } ] }

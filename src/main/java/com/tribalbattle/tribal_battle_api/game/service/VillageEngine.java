@@ -391,13 +391,14 @@ public final class VillageEngine {
         return cost.wood() > cap || cost.stone() > cap || cost.iron() > cap;
     }
 
-    private static void pay(GameVillage village, Resources cost) {
+    public static void pay(GameVillage village, Resources cost) {
         village.setWood(village.getWood() - cost.wood());
         village.setStone(village.getStone() - cost.stone());
         village.setIron(village.getIron() - cost.iron());
     }
 
-    private static void refund(GameVillage village, Resources amount) {
+    /** Adds resources, never above storage (but never removing what is already there). */
+    public static void refund(GameVillage village, Resources amount) {
         long cap = storageCapacity(village);
         village.setWood(Math.max(village.getWood(), Math.min(cap, village.getWood() + amount.wood())));
         village.setStone(Math.max(village.getStone(), Math.min(cap, village.getStone() + amount.stone())));

@@ -56,6 +56,7 @@ public class TribeService {
     private final GameTribeMemberRepository memberRepository;
     private final GameTribeInviteRepository inviteRepository;
     private final GameTribeRelationRepository relationRepository;
+    private final MessageService messageService;
 
     // ------------------------------------------------------------- my tribe
 
@@ -420,6 +421,7 @@ public class TribeService {
     }
 
     private void delete(GameTribe tribe) {
+        messageService.deleteForum(tribe.getId());
         memberRepository.deleteAll(memberRepository.findAllByTribeId(tribe.getId()));
         inviteRepository.deleteAllByTribeId(tribe.getId());
         relationRepository.deleteAllByTribeId(tribe.getId());

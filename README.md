@@ -181,3 +181,25 @@ Endpoints novos (prefixo `/api/v1/game`): `GET /worlds/{id}/tribe`, `POST /world
 `POST /invites/{id}/accept`, `DELETE /invites/{id}`, `PUT /tribes/{id}/members/{playerId}/role`,
 `DELETE /tribes/{id}/members/{playerId}`, `PUT /tribes/{id}/relations/{otherId}`,
 `GET /worlds/{id}/ranking`, `GET /players/{id}`.
+
+## 10. Mercado e mensagens
+
+- **Mercado:** cada nível dá mercadores (`round(2 × 1,15^(nível−1))`); cada um carrega
+  1.000 recursos e anda 6 min/campo (÷ velocidade das unidades). Ao chegar, a carga entra no
+  armazém do destino (até a capacidade) e os mercadores voltam vazios no mesmo tempo. Só se
+  envia para aldeias de jogadores. Entregas e ataques são resolvidos na ordem de chegada.
+- **Ofertas:** proporção entre 1:2 e 2:1, até 10 por aldeia. Os recursos oferecidos e os
+  mercadores ficam reservados; retirar a oferta devolve os recursos. Quem aceita paga o recurso
+  pedido e os dois lados enviam mercadores ao mesmo tempo. Relatórios `TRADE_RECEIVED` e
+  `RESOURCES_RECEIVED` avisam quem recebe de outro jogador.
+- **Mensagens:** conversas com até 20 destinatários (por nome), resposta, marcação de lidas e
+  arquivamento (a conversa volta se alguém responder).
+- **Fórum da tribo:** tópicos e respostas só para membros; o autor ou a liderança apaga um
+  tópico; dissolver a tribo apaga o fórum.
+
+Endpoints novos (prefixo `/api/v1/game`): `GET /villages/{id}/market`,
+`GET /villages/{id}/market/preview?targetVillageId=`, `POST /villages/{id}/market/transports`,
+`GET|POST /villages/{id}/market/offers`, `DELETE /villages/{id}/market/offers/{offerId}`,
+`POST /villages/{id}/market/offers/{offerId}/accept`, `GET /worlds/{id}/unread`,
+`GET|POST /worlds/{id}/messages`, `GET|DELETE /messages/{id}`, `POST /messages/{id}/replies`,
+`GET|POST /tribes/{id}/forum`, `GET|DELETE /forum/{id}`, `POST /forum/{id}/posts`.

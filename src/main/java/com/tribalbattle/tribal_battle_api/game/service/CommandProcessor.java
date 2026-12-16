@@ -5,18 +5,21 @@ import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.BattleReport;
 import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.Loot;
 import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.ScoutInfo;
 import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.SupportReport;
+import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.TransportReport;
 import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.TroopLine;
 import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.VillageRef;
 import com.tribalbattle.tribal_battle_api.game.entity.GameCommand;
 import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
 import com.tribalbattle.tribal_battle_api.game.entity.GameReport;
 import com.tribalbattle.tribal_battle_api.game.entity.GameSupport;
+import com.tribalbattle.tribal_battle_api.game.entity.GameTransport;
 import com.tribalbattle.tribal_battle_api.game.entity.GameVillage;
 import com.tribalbattle.tribal_battle_api.game.entity.GameWorld;
 import com.tribalbattle.tribal_battle_api.game.repository.GameCommandRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameReportRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameSupportRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameTransportRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameWorldRepository;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
@@ -61,6 +64,7 @@ public class CommandProcessor {
     private final GameWorldRepository worldRepository;
     private final GamePlayerRepository playerRepository;
     private final GameReportRepository reportRepository;
+    private final GameTransportRepository transportRepository;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
     private final ReentrantLock lock = new ReentrantLock();
@@ -76,6 +80,7 @@ public class CommandProcessor {
             GameWorldRepository worldRepository,
             GamePlayerRepository playerRepository,
             GameReportRepository reportRepository,
+            GameTransportRepository transportRepository,
             ObjectMapper objectMapper,
             PlatformTransactionManager transactionManager
     ) {
@@ -85,6 +90,7 @@ public class CommandProcessor {
         this.worldRepository = worldRepository;
         this.playerRepository = playerRepository;
         this.reportRepository = reportRepository;
+        this.transportRepository = transportRepository;
         this.objectMapper = objectMapper;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -120,8 +126,25 @@ public class CommandProcessor {
                 now,
                 PageRequest.of(0, BATCH_SIZE)
         );
+        List<GameTransport> transports = transportRepository.findByArrivesAtLessThanEqualOrderByArrivesAtAsc(
+                now,
+                PageRequest.of(0, BATCH_SIZE)
+        );
+        // Merge both queues so everything happens in arrival order (merchants may arrive before a raid).
+        List<Object> events = new java.util.ArrayList<>(due.size() + transports.size());
+        events.addAll(due);
+        events.addAll(transports);
+        events.sort(java.util.Comparator.comparing(CommandProcessor::arrivalOf));
+
         Map<UUID, GameWorld> worlds = new HashMap<>();
-        for (GameCommand command : due) {
+        for (Object event : events) {
+            if (event instanceof GameTransport transport) {
+                GameWorld world = worlds.computeIfAbsent(transport.getWorldId(), id -> worldRepository.findById(id).orElseThrow());
+                resolveTransport(world, transport);
+                transportRepository.flush();
+                continue;
+            }
+            GameCommand command = (GameCommand) event;
             GameWorld world = worlds.computeIfAbsent(command.getWorldId(), id -> worldRepository.findById(id).orElseThrow());
             switch (command.getType()) {
                 case ATTACK -> resolveAttack(world, command);
@@ -132,7 +155,50 @@ public class CommandProcessor {
             commandRepository.flush();
         }
         // Commands created while processing (returns) may already be due as well.
-        return !due.isEmpty();
+        return !events.isEmpty();
+    }
+
+    private static Instant arrivalOf(Object event) {
+        return event instanceof GameTransport transport
+                ? transport.getArrivesAt()
+                : ((GameCommand) event).getArrivesAt();
+    }
+
+    // ----------------------------------------------------------- merchants
+
+    private void resolveTransport(GameWorld world, GameTransport transport) {
+        if (transport.getStatus() == GameTransport.Status.RETURNING) {
+            transportRepository.delete(transport);
+            return;
+        }
+        Instant at = transport.getArrivesAt();
+        GameVillage target = villageRepository.findById(transport.getTargetVillageId()).orElseThrow();
+        VillageEngine.synchronize(target, world.getSpeed(), at);
+        long cap = VillageEngine.storageCapacity(target);
+        target.setWood(Math.max(target.getWood(), Math.min(cap, target.getWood() + transport.getWood())));
+        target.setStone(Math.max(target.getStone(), Math.min(cap, target.getStone() + transport.getStone())));
+        target.setIron(Math.max(target.getIron(), Math.min(cap, target.getIron() + transport.getIron())));
+        villageRepository.save(target);
+
+        GameVillage origin = villageRepository.findById(transport.getOriginVillageId()).orElse(null);
+        boolean foreign = target.getPlayerId() != null
+                && (origin == null || !target.getPlayerId().equals(origin.getPlayerId()));
+        if (foreign && origin != null) {
+            report(transport.getWorldId(), target.getPlayerId(),
+                    Boolean.TRUE.equals(transport.getTrade()) ? "TRADE_RECEIVED" : "RESOURCES_RECEIVED",
+                    (Boolean.TRUE.equals(transport.getTrade()) ? "Troca entregue: " : "Recursos recebidos: ")
+                            + origin.getName() + " → " + target.getName(),
+                    at,
+                    new TransportReport(ref(origin), ref(target), transport.getWood(), transport.getStone(),
+                            transport.getIron(), Boolean.TRUE.equals(transport.getTrade())));
+        }
+
+        // The merchants walk back empty, taking as long as they took to come.
+        long travel = java.time.Duration.between(transport.getSentAt(), at).toMillis();
+        transport.setStatus(GameTransport.Status.RETURNING);
+        transport.setSentAt(at);
+        transport.setArrivesAt(at.plusMillis(travel));
+        transportRepository.save(transport);
     }
 
     // -------------------------------------------------------------- attack
