@@ -8,7 +8,17 @@ import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.RecruitRequest;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.RenameVillageRequest;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.VillageResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WorldResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.CommandResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.MapResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.MovementsResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportListResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.SendCommandRequest;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.TravelPreviewResponse;
 import com.tribalbattle.tribal_battle_api.game.service.GameService;
+import com.tribalbattle.tribal_battle_api.game.service.WarService;
+import org.springframework.web.bind.annotation.RequestParam;
+import java.util.Map;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -36,6 +46,7 @@ import java.util.UUID;
 public class GameController {
 
     private final GameService service;
+    private final WarService war;
 
     @GetMapping("/config")
     @Operation(summary = "Static building and unit definitions")
@@ -128,5 +139,97 @@ public class GameController {
             @PathVariable UUID orderId
     ) {
         return service.cancelRecruit(authorization, villageId, orderId);
+    }
+
+    // ------------------------------------------------------------ map & war
+
+    @GetMapping("/worlds/{worldId}/map")
+    @Operation(summary = "Villages around a coordinate")
+    public MapResponse map(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID worldId,
+            @RequestParam int x,
+            @RequestParam int y,
+            @RequestParam(defaultValue = "15") int radius
+    ) {
+        return war.map(authorization, worldId, x, y, radius);
+    }
+
+    @GetMapping("/worlds/{worldId}/reports")
+    @Operation(summary = "Latest reports of the player")
+    public ReportListResponse reports(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID worldId
+    ) {
+        return war.reports(authorization, worldId);
+    }
+
+    @GetMapping("/reports/{reportId}")
+    @Operation(summary = "Read a report (marks it as read)")
+    public ReportResponse report(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID reportId
+    ) {
+        return war.report(authorization, reportId);
+    }
+
+    @DeleteMapping("/reports/{reportId}")
+    @Operation(summary = "Delete a report")
+    public ResponseEntity<Void> deleteReport(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID reportId
+    ) {
+        war.deleteReport(authorization, reportId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/villages/{villageId}/movements")
+    @Operation(summary = "Commands and support involving the village")
+    public MovementsResponse movements(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID villageId
+    ) {
+        return war.movements(authorization, villageId);
+    }
+
+    @PostMapping("/villages/{villageId}/commands/preview")
+    @Operation(summary = "Travel time for a group of units")
+    public TravelPreviewResponse preview(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID villageId,
+            @RequestParam UUID targetVillageId,
+            @RequestBody Map<String, Integer> units
+    ) {
+        return war.preview(authorization, villageId, targetVillageId, units);
+    }
+
+    @PostMapping("/villages/{villageId}/commands")
+    @Operation(summary = "Send an attack or support")
+    public ResponseEntity<CommandResponse> send(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID villageId,
+            @Valid @RequestBody SendCommandRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(war.send(authorization, villageId, request));
+    }
+
+    @PostMapping("/villages/{villageId}/commands/{commandId}/cancel")
+    @Operation(summary = "Call troops back (first 10 minutes only)")
+    public CommandResponse cancelCommand(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID villageId,
+            @PathVariable UUID commandId
+    ) {
+        return war.cancel(authorization, villageId, commandId);
+    }
+
+    @PostMapping("/villages/{villageId}/supports/{supportId}/return")
+    @Operation(summary = "Send stationed support home (owner or host)")
+    public MovementsResponse returnSupport(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID villageId,
+            @PathVariable UUID supportId
+    ) {
+        return war.sendSupportHome(authorization, villageId, supportId);
     }
 }

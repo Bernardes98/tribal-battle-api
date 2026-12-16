@@ -135,3 +135,28 @@ Endpoints (Bearer token), prefixo `/api/v1/game`:
 - `POST /villages/{id}/recruit` / `DELETE /villages/{id}/recruit/{orderId}`
 
 Regras de balanceamento: `game/rules` (`BuildingType`, `UnitType`, `GameFormulas`).
+
+## 8. Mapa e combate
+
+- Cada jogador novo traz 3 aldeias bárbaras para perto (alvos de saque).
+- Comandos (`ATTACK`, `SUPPORT`, `RETURN`) viajam na velocidade da unidade mais lenta
+  (`minutesPerField * distância / unitSpeed`). Podem ser cancelados nos primeiros 10 minutos.
+- `CommandProcessor` resolve os comandos que chegaram, em ordem de chegada, antes de
+  cada ação e também a cada segundo (`CommandScheduler`, desligável com
+  `app.game.scheduler.enabled=false`). Implantação de instância única: o processamento
+  é serializado por um lock na JVM.
+- Batalha (`CombatResolver`): fase de batedores, ataque de infantaria/cavalaria contra a
+  defesa correspondente, bônus da Paliçada, sorte de ±15%, perdas `(perdedor/vencedor)^1.5`.
+  Aríetes derrubam a Paliçada, trabucos danificam o edifício escolhido, sobreviventes
+  saqueiam (respeitando o Esconderijo) e voltam com o saque.
+- Apoio fica estacionado na aldeia aliada e defende junto; pode ser retirado pelo dono
+  ou mandado de volta pelo anfitrião.
+
+Endpoints novos (prefixo `/api/v1/game`):
+
+- `GET /worlds/{worldId}/map?x=&y=&radius=`
+- `GET /villages/{id}/movements`
+- `POST /villages/{id}/commands/preview?targetVillageId=` (corpo: unidades)
+- `POST /villages/{id}/commands` / `POST /villages/{id}/commands/{commandId}/cancel`
+- `POST /villages/{id}/supports/{supportId}/return`
+- `GET /worlds/{worldId}/reports`, `GET /reports/{id}`, `DELETE /reports/{id}`

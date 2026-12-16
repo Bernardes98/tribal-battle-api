@@ -1,0 +1,371 @@
+package com.tribalbattle.tribal_battle_api.game.service;
+
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ResourceAmounts;
+import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.BattleReport;
+import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.Loot;
+import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.ScoutInfo;
+import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.SupportReport;
+import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.TroopLine;
+import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.VillageRef;
+import com.tribalbattle.tribal_battle_api.game.entity.GameCommand;
+import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
+import com.tribalbattle.tribal_battle_api.game.entity.GameReport;
+import com.tribalbattle.tribal_battle_api.game.entity.GameSupport;
+import com.tribalbattle.tribal_battle_api.game.entity.GameVillage;
+import com.tribalbattle.tribal_battle_api.game.entity.GameWorld;
+import com.tribalbattle.tribal_battle_api.game.repository.GameCommandRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameReportRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameSupportRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameWorldRepository;
+import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
+import com.tribalbattle.tribal_battle_api.game.rules.CombatResolver;
+import com.tribalbattle.tribal_battle_api.game.rules.CommandType;
+import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
+import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.DoubleSupplier;
+
+/**
+ * Resolves every command whose arrival time has passed, strictly in arrival order,
+ * in its own transaction so the caller sees the results.
+ *
+ * <p>Single-instance deployment: a JVM lock serializes processing.</p>
+ */
+@Slf4j
+@Service
+public class CommandProcessor {
+
+    private static final int BATCH_SIZE = 200;
+
+    private final GameCommandRepository commandRepository;
+    private final GameSupportRepository supportRepository;
+    private final GameVillageRepository villageRepository;
+    private final GameWorldRepository worldRepository;
+    private final GamePlayerRepository playerRepository;
+    private final GameReportRepository reportRepository;
+    private final ObjectMapper objectMapper;
+    private final TransactionTemplate transactionTemplate;
+    private final ReentrantLock lock = new ReentrantLock();
+
+    /** Luck source; replaceable in tests. */
+    private DoubleSupplier luck = () -> ThreadLocalRandom.current()
+            .nextDouble(-CombatResolver.MAX_LUCK, CombatResolver.MAX_LUCK);
+
+    public CommandProcessor(
+            GameCommandRepository commandRepository,
+            GameSupportRepository supportRepository,
+            GameVillageRepository villageRepository,
+            GameWorldRepository worldRepository,
+            GamePlayerRepository playerRepository,
+            GameReportRepository reportRepository,
+            ObjectMapper objectMapper,
+            PlatformTransactionManager transactionManager
+    ) {
+        this.commandRepository = commandRepository;
+        this.supportRepository = supportRepository;
+        this.villageRepository = villageRepository;
+        this.worldRepository = worldRepository;
+        this.playerRepository = playerRepository;
+        this.reportRepository = reportRepository;
+        this.objectMapper = objectMapper;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    public void setLuck(DoubleSupplier luck) {
+        this.luck = luck;
+    }
+
+    public void processDue(Instant now) {
+        lock.lock();
+        try {
+            boolean more = true;
+            while (more) {
+                Boolean full = transactionTemplate.execute(status -> processBatch(now));
+                more = Boolean.TRUE.equals(full);
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private boolean processBatch(Instant now) {
+        List<GameCommand> due = commandRepository.findByArrivesAtLessThanEqualOrderByArrivesAtAsc(
+                now,
+                PageRequest.of(0, BATCH_SIZE)
+        );
+        Map<UUID, GameWorld> worlds = new HashMap<>();
+        for (GameCommand command : due) {
+            GameWorld world = worlds.computeIfAbsent(command.getWorldId(), id -> worldRepository.findById(id).orElseThrow());
+            switch (command.getType()) {
+                case ATTACK -> resolveAttack(world, command);
+                case SUPPORT -> resolveSupport(command);
+                case RETURN -> resolveReturn(world, command);
+            }
+            commandRepository.delete(command);
+            commandRepository.flush();
+        }
+        // Commands created while processing (returns) may already be due as well.
+        return !due.isEmpty();
+    }
+
+    // -------------------------------------------------------------- attack
+
+    private void resolveAttack(GameWorld world, GameCommand command) {
+        Instant at = command.getArrivesAt();
+        GameVillage origin = villageRepository.findById(command.getOriginVillageId()).orElseThrow();
+        GameVillage target = villageRepository.findById(command.getTargetVillageId()).orElseThrow();
+        VillageEngine.synchronize(target, world.getSpeed(), at);
+
+        List<GameSupport> supports = supportRepository.findAllByHostVillageId(target.getId());
+        Map<UnitType, Integer> defenders = new EnumMap<>(UnitType.class);
+        target.getUnits().forEach((unit, amount) -> defenders.merge(unit, amount, Integer::sum));
+        supports.forEach(support -> support.getUnits().forEach((unit, amount) -> defenders.merge(unit, amount, Integer::sum)));
+        Map<UnitType, Integer> defendersBefore = new EnumMap<>(defenders);
+
+        int wallBefore = target.level(BuildingType.PALISADE);
+        double luckValue = luck.getAsDouble();
+        Map<UnitType, Integer> attackers = command.getUnits();
+        CombatResolver.Outcome outcome = CombatResolver.resolve(attackers, defenders, wallBefore, luckValue);
+
+        // Attacker losses
+        Map<UnitType, Integer> attackerLost = CombatResolver.losses(attackers, outcome.attackerLossRatio(), outcome.scoutsLost());
+        origin.setAwayPopulation(origin.getAwayPopulation() - population(attackerLost));
+        Map<UnitType, Integer> survivors = subtract(attackers, attackerLost);
+
+        // Defender losses, group by group
+        Map<UnitType, Integer> defenderLost = new EnumMap<>(UnitType.class);
+        if (outcome.battle()) {
+            Map<UnitType, Integer> homeLost = CombatResolver.defenderLosses(target.getUnits(), outcome.defenderLossRatio());
+            target.setUnits(subtract(target.getUnits(), homeLost));
+            homeLost.forEach((unit, amount) -> defenderLost.merge(unit, amount, Integer::sum));
+
+            for (GameSupport support : supports) {
+                Map<UnitType, Integer> lost = CombatResolver.defenderLosses(support.getUnits(), outcome.defenderLossRatio());
+                if (lost.isEmpty()) {
+                    continue;
+                }
+                lost.forEach((unit, amount) -> defenderLost.merge(unit, amount, Integer::sum));
+                Map<UnitType, Integer> left = subtract(support.getUnits(), lost);
+                GameVillage supportOrigin = villageRepository.findById(support.getOriginVillageId()).orElseThrow();
+                supportOrigin.setAwayPopulation(supportOrigin.getAwayPopulation() - population(lost));
+                if (left.isEmpty()) {
+                    supportRepository.delete(support);
+                } else {
+                    support.getUnits().clear();
+                    support.getUnits().putAll(left);
+                }
+            }
+        }
+
+        // Wall and trebuchet damage
+        target.getBuildings().put(BuildingType.PALISADE, outcome.wallAfter());
+        String damagedBuilding = null;
+        int damagedFrom = 0;
+        int damagedTo = 0;
+        int survivingTrebuchets = survivors.getOrDefault(UnitType.TREBUCHET, 0);
+        if (outcome.attackerWon() && outcome.battle() && survivingTrebuchets > 0) {
+            BuildingType aim = command.getTrebuchetTarget() == null ? BuildingType.HALL : command.getTrebuchetTarget();
+            int level = target.level(aim);
+            int minimum = aim == BuildingType.HALL ? 1 : 0;
+            int damage = Math.min(level - minimum, CombatResolver.trebuchetDamage(survivingTrebuchets, level));
+            if (damage > 0) {
+                target.getBuildings().put(aim, level - damage);
+                damagedBuilding = aim.name();
+                damagedFrom = level;
+                damagedTo = level - damage;
+            }
+        }
+
+        // Loot
+        long capacity = survivors.entrySet().stream()
+                .mapToLong(entry -> (long) entry.getKey().carry() * entry.getValue())
+                .sum();
+        long[] loot = {0, 0, 0};
+        if (outcome.battle() && outcome.attackerWon() && capacity > 0) {
+            loot = plunder(target, capacity);
+        }
+
+        // Survivors walk home with the loot
+        if (!survivors.isEmpty()) {
+            double distance = CombatResolver.distance(origin.getX(), origin.getY(), target.getX(), target.getY());
+            long travel = CombatResolver.travelMillis(survivors, distance, world.getUnitSpeed());
+            commandRepository.save(GameCommand.builder()
+                    .worldId(command.getWorldId())
+                    .type(CommandType.RETURN)
+                    .originVillageId(origin.getId())
+                    .sourceVillageId(target.getId())
+                    .targetVillageId(origin.getId())
+                    .sentAt(at)
+                    .arrivesAt(at.plusMillis(travel))
+                    .lootWood(loot[0])
+                    .lootStone(loot[1])
+                    .lootIron(loot[2])
+                    .units(new EnumMap<>(survivors))
+                    .build());
+        }
+
+        villageRepository.save(target);
+        villageRepository.save(origin);
+
+        // Reports
+        VillageRef attackerRef = ref(origin);
+        VillageRef defenderRef = ref(target);
+        boolean attackerSawDefenders = survivorsBesides(survivors) || outcome.scoutsSurvived();
+        ScoutInfo scouted = outcome.scoutsSurvived()
+                ? new ScoutInfo(
+                        new ResourceAmounts(
+                                (long) Math.floor(target.getWood()),
+                                (long) Math.floor(target.getStone()),
+                                (long) Math.floor(target.getIron())),
+                        names(target.getBuildings()))
+                : null;
+        Loot lootLine = new Loot(loot[0], loot[1], loot[2], capacity);
+        TroopLine attackerLine = new TroopLine(names(attackers), names(attackerLost));
+        TroopLine defenderLine = new TroopLine(names(defendersBefore), names(defenderLost));
+
+        boolean scoutOnly = !outcome.battle();
+        if (origin.getPlayerId() != null) {
+            String kind = scoutOnly ? "SCOUT" : outcome.attackerWon() ? "ATTACK_WON" : "ATTACK_LOST";
+            report(command.getWorldId(), origin.getPlayerId(), kind,
+                    (scoutOnly ? "Espionagem: " : "Ataque: ") + origin.getName() + " → " + target.getName(), at,
+                    new BattleReport(attackerRef, defenderRef, outcome.attackerWon(), luckValue, attackerLine,
+                            attackerSawDefenders ? defenderLine : null, wallBefore, outcome.wallAfter(),
+                            damagedBuilding, damagedFrom, damagedTo, lootLine, scouted));
+        }
+        if (target.getPlayerId() != null && (!scoutOnly || outcome.scoutsLost() > 0)) {
+            String kind = outcome.attackerWon() && !scoutOnly ? "DEFENSE_LOST" : "DEFENSE_WON";
+            report(command.getWorldId(), target.getPlayerId(), kind,
+                    (scoutOnly ? "Batedores avistados: " : "Defesa: ") + target.getName() + " atacada por " + origin.getName(), at,
+                    new BattleReport(attackerRef, defenderRef, outcome.attackerWon(), luckValue,
+                            // The defender sees what attacked only if some attacker died or the defense held.
+                            attackerLost.isEmpty() && outcome.attackerWon() ? null : attackerLine,
+                            defenderLine, wallBefore, outcome.wallAfter(),
+                            damagedBuilding, damagedFrom, damagedTo, lootLine, null));
+        }
+    }
+
+    private long[] plunder(GameVillage target, long capacity) {
+        long hidden = GameFormulas.hiddenCapacity(target.level(BuildingType.HIDEOUT));
+        long wood = Math.max(0, (long) Math.floor(target.getWood()) - hidden);
+        long stone = Math.max(0, (long) Math.floor(target.getStone()) - hidden);
+        long iron = Math.max(0, (long) Math.floor(target.getIron()) - hidden);
+        long total = wood + stone + iron;
+        if (total > capacity) {
+            double share = (double) capacity / total;
+            wood = (long) Math.floor(wood * share);
+            stone = (long) Math.floor(stone * share);
+            iron = (long) Math.floor(iron * share);
+        }
+        target.setWood(target.getWood() - wood);
+        target.setStone(target.getStone() - stone);
+        target.setIron(target.getIron() - iron);
+        return new long[]{wood, stone, iron};
+    }
+
+    // ------------------------------------------------------------- support
+
+    private void resolveSupport(GameCommand command) {
+        GameVillage origin = villageRepository.findById(command.getOriginVillageId()).orElseThrow();
+        GameVillage host = villageRepository.findById(command.getTargetVillageId()).orElseThrow();
+        GameSupport support = supportRepository
+                .findByOriginVillageIdAndHostVillageId(origin.getId(), host.getId())
+                .orElseGet(() -> GameSupport.builder()
+                        .worldId(command.getWorldId())
+                        .originVillageId(origin.getId())
+                        .hostVillageId(host.getId())
+                        .arrivedAt(command.getArrivesAt())
+                        .units(new EnumMap<>(UnitType.class))
+                        .build());
+        command.getUnits().forEach((unit, amount) -> support.getUnits().merge(unit, amount, Integer::sum));
+        supportRepository.save(support);
+
+        SupportReport body = new SupportReport(ref(origin), ref(host), names(command.getUnits()));
+        if (origin.getPlayerId() != null) {
+            report(command.getWorldId(), origin.getPlayerId(), "SUPPORT_ARRIVED",
+                    "Apoio chegou em " + host.getName(), command.getArrivesAt(), body);
+        }
+        if (host.getPlayerId() != null && !host.getPlayerId().equals(origin.getPlayerId())) {
+            report(command.getWorldId(), host.getPlayerId(), "SUPPORT_RECEIVED",
+                    "Apoio de " + origin.getName() + " chegou", command.getArrivesAt(), body);
+        }
+    }
+
+    // -------------------------------------------------------------- return
+
+    private void resolveReturn(GameWorld world, GameCommand command) {
+        GameVillage home = villageRepository.findById(command.getTargetVillageId()).orElseThrow();
+        VillageEngine.synchronize(home, world.getSpeed(), command.getArrivesAt());
+        command.getUnits().forEach((unit, amount) -> home.getUnits().merge(unit, amount, Integer::sum));
+        home.setAwayPopulation(Math.max(0, home.getAwayPopulation() - population(command.getUnits())));
+
+        long cap = VillageEngine.storageCapacity(home);
+        home.setWood(Math.max(home.getWood(), Math.min(cap, home.getWood() + command.getLootWood())));
+        home.setStone(Math.max(home.getStone(), Math.min(cap, home.getStone() + command.getLootStone())));
+        home.setIron(Math.max(home.getIron(), Math.min(cap, home.getIron() + command.getLootIron())));
+        villageRepository.save(home);
+    }
+
+    // ------------------------------------------------------------- helpers
+
+    private void report(UUID worldId, UUID playerId, String kind, String title, Instant at, Object body) {
+        reportRepository.save(GameReport.builder()
+                .worldId(worldId)
+                .playerId(playerId)
+                .kind(kind)
+                .title(title.length() > 200 ? title.substring(0, 200) : title)
+                .payload(objectMapper.writeValueAsString(body))
+                .eventAt(at)
+                .build());
+    }
+
+    private VillageRef ref(GameVillage village) {
+        String playerName = village.getPlayerId() == null
+                ? null
+                : playerRepository.findById(village.getPlayerId()).map(GamePlayer::getName).orElse(null);
+        return new VillageRef(village.getId(), village.getName(), village.getX(), village.getY(), village.getPlayerId(), playerName);
+    }
+
+    static int population(Map<UnitType, Integer> units) {
+        return units.entrySet().stream().mapToInt(entry -> entry.getKey().population() * entry.getValue()).sum();
+    }
+
+    static Map<UnitType, Integer> subtract(Map<UnitType, Integer> from, Map<UnitType, Integer> minus) {
+        Map<UnitType, Integer> result = new EnumMap<>(UnitType.class);
+        from.forEach((unit, amount) -> {
+            int left = amount - minus.getOrDefault(unit, 0);
+            if (left > 0) {
+                result.put(unit, left);
+            }
+        });
+        return result;
+    }
+
+    private static boolean survivorsBesides(Map<UnitType, Integer> survivors) {
+        return survivors.entrySet().stream().anyMatch(entry -> entry.getKey() != UnitType.SCOUT && entry.getValue() > 0);
+    }
+
+    private static <K extends Enum<K>> Map<String, Integer> names(Map<K, Integer> map) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        map.forEach((key, value) -> result.put(key.name(), value));
+        return result;
+    }
+}

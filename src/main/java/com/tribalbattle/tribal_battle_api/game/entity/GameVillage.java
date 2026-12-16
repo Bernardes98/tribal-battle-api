@@ -71,6 +71,11 @@ public class GameVillage {
     @Column(nullable = false)
     private Double iron;
 
+    /** Population of own units currently outside the village (travelling or supporting). */
+    @Builder.Default
+    @Column(name = "away_population", nullable = false)
+    private Integer awayPopulation = 0;
+
     @Column(name = "resources_updated_at", nullable = false)
     private Instant resourcesUpdatedAt;
 

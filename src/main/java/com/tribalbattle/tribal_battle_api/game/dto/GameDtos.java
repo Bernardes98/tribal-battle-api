@@ -42,6 +42,14 @@ public final class GameDtos {
     ) {
     }
 
+    public record SendCommandRequest(
+            @NotNull java.util.UUID targetVillageId,
+            @NotBlank String type,
+            @NotNull Map<String, Integer> units,
+            String trebuchetTarget
+    ) {
+    }
+
     // --------------------------------------------------------- responses
 
     public record ResourceAmounts(long wood, long stone, long iron) {
@@ -166,6 +174,68 @@ public final class GameDtos {
             List<RecruitOptionResponse> recruitOptions,
             List<RecruitOrderResponse> recruitQueue
     ) {
+    }
+
+    public record MapVillage(
+            UUID id,
+            String name,
+            int x,
+            int y,
+            int points,
+            UUID playerId,
+            String playerName,
+            /** OWN, PLAYER or BARBARIAN. */
+            String owner
+    ) {
+    }
+
+    public record MapResponse(int centerX, int centerY, int radius, int worldSize, List<MapVillage> villages) {
+    }
+
+    public record VillageRefResponse(UUID id, String name, int x, int y, String playerName) {
+    }
+
+    public record CommandResponse(
+            UUID id,
+            String type,
+            /** OUTGOING (own troops leaving or coming back) or INCOMING (foreign troops arriving). */
+            String direction,
+            VillageRefResponse source,
+            VillageRefResponse target,
+            Instant sentAt,
+            Instant arrivesAt,
+            /** Hidden (null) for incoming attacks. */
+            Map<String, Integer> units,
+            ResourceAmounts loot,
+            boolean cancellable
+    ) {
+    }
+
+    public record SupportResponse(
+            UUID id,
+            VillageRefResponse origin,
+            VillageRefResponse host,
+            Map<String, Integer> units
+    ) {
+    }
+
+    public record MovementsResponse(
+            List<CommandResponse> commands,
+            List<SupportResponse> supportsHere,
+            List<SupportResponse> supportsAway
+    ) {
+    }
+
+    public record TravelPreviewResponse(double distance, long travelMillis, String slowestUnit) {
+    }
+
+    public record ReportSummary(UUID id, String kind, String title, Instant eventAt, boolean read) {
+    }
+
+    public record ReportListResponse(long unread, List<ReportSummary> reports) {
+    }
+
+    public record ReportResponse(UUID id, String kind, String title, Instant eventAt, Object payload) {
     }
 
     // ------------------------------------------------------- static data

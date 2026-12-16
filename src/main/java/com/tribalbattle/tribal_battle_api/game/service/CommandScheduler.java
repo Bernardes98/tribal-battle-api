@@ -1,0 +1,34 @@
+package com.tribalbattle.tribal_battle_api.game.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
+
+import java.time.Clock;
+
+/**
+ * Resolves arrived commands even when nobody is looking at the affected villages,
+ * so reports appear on time.
+ */
+@Slf4j
+@Configuration
+@EnableScheduling
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "app.game.scheduler.enabled", havingValue = "true", matchIfMissing = true)
+public class CommandScheduler {
+
+    private final CommandProcessor processor;
+    private final Clock gameClock;
+
+    @Scheduled(fixedDelayString = "${app.game.scheduler.delay-ms:1000}")
+    public void tick() {
+        try {
+            processor.processDue(gameClock.instant());
+        } catch (RuntimeException exception) {
+            log.warn("Command processing failed; will retry on next tick", exception);
+        }
+    }
+}

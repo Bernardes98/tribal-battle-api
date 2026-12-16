@@ -131,7 +131,7 @@ public final class VillageEngine {
         for (RecruitOrder order : village.getRecruitOrders()) {
             used += order.getUnit().population() * order.remaining();
         }
-        return used;
+        return used + (village.getAwayPopulation() == null ? 0 : village.getAwayPopulation());
     }
 
     /** Level the building will have once its queued orders finish. */

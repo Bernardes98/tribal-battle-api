@@ -1,7 +1,6 @@
 package com.tribalbattle.tribal_battle_api.game.service;
 
 import com.tribalbattle.tribal_battle_api.auth.entity.AppUser;
-import com.tribalbattle.tribal_battle_api.auth.service.AuthService;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildOrderResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingDefinition;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingResponse;
@@ -48,8 +47,9 @@ import java.util.stream.Collectors;
 public class GameService {
 
     private static final int PLACEMENT_ATTEMPTS = 200;
+    private static final int BARBARIANS_PER_PLAYER = 3;
 
-    private final AuthService authService;
+    private final GameAccess access;
     private final GameWorldRepository worldRepository;
     private final GamePlayerRepository playerRepository;
     private final GameVillageRepository villageRepository;
@@ -139,6 +139,7 @@ public class GameService {
                 .build();
         VillageEngine.initialize(village, gameClock.instant());
         villageRepository.save(village);
+        spawnBarbarians(world, position[0], position[1]);
 
         return toPlayer(player);
     }
@@ -154,7 +155,11 @@ public class GameService {
 
     // ---------------------------------------------------------- villages
 
-    @Transactional
+    /**
+     * Read-only: the synchronization happens in memory and is not written back, so
+     * concurrent reads never conflict with each other or with actions.
+     */
+    @Transactional(readOnly = true)
     public VillageResponse village(String authorizationHeader, UUID villageId) {
         Context context = load(authorizationHeader, villageId);
         return toVillage(context);
@@ -201,21 +206,8 @@ public class GameService {
     }
 
     private Context load(String authorizationHeader, UUID villageId) {
-        AppUser user = requireUser(authorizationHeader);
-        GameVillage village = villageRepository.findById(villageId)
-                .orElseThrow(this::villageNotFound);
-        if (village.getPlayerId() == null) {
-            throw villageNotFound();
-        }
-        GamePlayer owner = playerRepository.findById(village.getPlayerId())
-                .orElseThrow(this::villageNotFound);
-        if (!owner.getUserId().equals(user.getId())) {
-            throw villageNotFound();
-        }
-        GameWorld world = requireWorld(village.getWorldId());
-        Instant now = gameClock.instant();
-        VillageEngine.synchronize(village, world.getSpeed(), now);
-        return new Context(world, village, now);
+        GameAccess.VillageContext context = access.ownVillage(authorizationHeader, villageId);
+        return new Context(context.world(), context.village(), context.now());
     }
 
     private VillageResponse save(Context context) {
@@ -224,16 +216,11 @@ public class GameService {
     }
 
     private AppUser requireUser(String authorizationHeader) {
-        return authService.requireUser(authService.requireBearerToken(authorizationHeader));
+        return access.requireUser(authorizationHeader);
     }
 
     private GameWorld requireWorld(UUID worldId) {
-        return worldRepository.findById(worldId)
-                .orElseThrow(() -> GameException.notFound("WORLD_NOT_FOUND", "Mundo não encontrado."));
-    }
-
-    private GameException villageNotFound() {
-        return GameException.notFound("VILLAGE_NOT_FOUND", "Aldeia não encontrada.");
+        return access.requireWorld(worldId);
     }
 
     private BuildingType parseBuilding(String value) {
@@ -269,6 +256,42 @@ public class GameService {
             }
         }
         throw GameException.conflict("WORLD_FULL", "Não há espaço livre no mapa.");
+    }
+
+    /**
+     * Each new player brings a few abandoned villages to the neighbourhood, so there is
+     * always something to scout and raid.
+     */
+    private void spawnBarbarians(GameWorld world, int nearX, int nearY) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        int created = 0;
+        for (int attempt = 0; attempt < 60 && created < BARBARIANS_PER_PLAYER; attempt++) {
+            double radius = random.nextDouble(2, 7);
+            double angle = random.nextDouble(0, Math.PI * 2);
+            int x = clamp(nearX + (int) Math.round(Math.cos(angle) * radius), world.getSize());
+            int y = clamp(nearY + (int) Math.round(Math.sin(angle) * radius), world.getSize());
+            if (villageRepository.existsByWorldIdAndXAndY(world.getId(), x, y)) {
+                continue;
+            }
+            GameVillage barbarian = GameVillage.builder()
+                    .worldId(world.getId())
+                    .name("Aldeia bárbara")
+                    .x(x)
+                    .y(y)
+                    .build();
+            VillageEngine.initialize(barbarian, gameClock.instant());
+            barbarian.getBuildings().put(BuildingType.LUMBER_CAMP, random.nextInt(1, 5));
+            barbarian.getBuildings().put(BuildingType.QUARRY, random.nextInt(1, 5));
+            barbarian.getBuildings().put(BuildingType.IRON_MINE, random.nextInt(1, 5));
+            barbarian.getBuildings().put(BuildingType.WAREHOUSE, 3);
+            barbarian.getBuildings().put(BuildingType.PALISADE, random.nextInt(0, 2));
+            int lancers = random.nextInt(0, 8);
+            if (lancers > 0) {
+                barbarian.getUnits().put(UnitType.LANCER, lancers);
+            }
+            villageRepository.save(barbarian);
+            created++;
+        }
     }
 
     private static int clamp(int value, int size) {

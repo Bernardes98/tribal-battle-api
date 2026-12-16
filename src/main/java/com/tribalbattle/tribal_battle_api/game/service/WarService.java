@@ -1,0 +1,425 @@
+package com.tribalbattle.tribal_battle_api.game.service;
+
+import com.tribalbattle.tribal_battle_api.auth.entity.AppUser;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.CommandResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.MapResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.MapVillage;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.MovementsResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportListResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportSummary;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ResourceAmounts;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.SendCommandRequest;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.SupportResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.TravelPreviewResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.VillageRefResponse;
+import com.tribalbattle.tribal_battle_api.game.entity.GameCommand;
+import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
+import com.tribalbattle.tribal_battle_api.game.entity.GameReport;
+import com.tribalbattle.tribal_battle_api.game.entity.GameSupport;
+import com.tribalbattle.tribal_battle_api.game.entity.GameVillage;
+import com.tribalbattle.tribal_battle_api.game.entity.GameWorld;
+import com.tribalbattle.tribal_battle_api.game.repository.GameCommandRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameReportRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameSupportRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
+import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
+import com.tribalbattle.tribal_battle_api.game.rules.CombatResolver;
+import com.tribalbattle.tribal_battle_api.game.rules.CommandType;
+import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
+import com.tribalbattle.tribal_battle_api.game.service.GameAccess.VillageContext;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * Map, troop movements, support and reports.
+ */
+@Service
+@RequiredArgsConstructor
+public class WarService {
+
+    public static final Duration CANCEL_WINDOW = Duration.ofMinutes(10);
+    private static final int MAX_MAP_RADIUS = 30;
+
+    private final GameAccess access;
+    private final GameVillageRepository villageRepository;
+    private final GamePlayerRepository playerRepository;
+    private final GameCommandRepository commandRepository;
+    private final GameSupportRepository supportRepository;
+    private final GameReportRepository reportRepository;
+    private final ObjectMapper objectMapper;
+
+    // ----------------------------------------------------------------- map
+
+    @Transactional(readOnly = true)
+    public MapResponse map(String authorizationHeader, UUID worldId, int x, int y, int radius) {
+        AppUser user = access.requireUser(authorizationHeader);
+        access.catchUp();
+        GameWorld world = access.requireWorld(worldId);
+        GamePlayer me = access.requirePlayer(user, worldId);
+        int r = Math.max(1, Math.min(MAX_MAP_RADIUS, radius));
+
+        List<GameVillage> villages = villageRepository.findAllByWorldIdAndXBetweenAndYBetween(
+                worldId, x - r, x + r, y - r, y + r);
+        Map<UUID, GamePlayer> players = players(villages);
+
+        List<MapVillage> result = villages.stream()
+                .map(village -> {
+                    GamePlayer owner = village.getPlayerId() == null ? null : players.get(village.getPlayerId());
+                    String kind = owner == null ? "BARBARIAN" : owner.getId().equals(me.getId()) ? "OWN" : "PLAYER";
+                    return new MapVillage(
+                            village.getId(),
+                            village.getName(),
+                            village.getX(),
+                            village.getY(),
+                            VillageEngine.points(village),
+                            owner == null ? null : owner.getId(),
+                            owner == null ? null : owner.getName(),
+                            kind
+                    );
+                })
+                .toList();
+        return new MapResponse(x, y, r, world.getSize(), result);
+    }
+
+    // ------------------------------------------------------------ commands
+
+    @Transactional(readOnly = true)
+    public TravelPreviewResponse preview(String authorizationHeader, UUID villageId, UUID targetId, Map<String, Integer> units) {
+        VillageContext context = access.ownVillage(authorizationHeader, villageId);
+        GameVillage target = villageRepository.findById(targetId).orElseThrow(GameAccess::villageNotFound);
+        Map<UnitType, Integer> parsed = parseUnits(units);
+        if (parsed.isEmpty()) {
+            throw GameException.badRequest("COMMAND_NO_UNITS", "Selecione ao menos uma unidade.");
+        }
+        double distance = distance(context.village(), target);
+        UnitType slowest = parsed.keySet().stream()
+                .max((a, b) -> Integer.compare(a.minutesPerField(), b.minutesPerField()))
+                .orElseThrow();
+        return new TravelPreviewResponse(
+                distance,
+                CombatResolver.travelMillis(parsed, distance, context.world().getUnitSpeed()),
+                slowest.name()
+        );
+    }
+
+    @Transactional
+    public CommandResponse send(String authorizationHeader, UUID villageId, SendCommandRequest request) {
+        VillageContext context = access.ownVillage(authorizationHeader, villageId);
+        GameVillage origin = context.village();
+
+        CommandType type;
+        try {
+            type = CommandType.valueOf(request.type().trim().toUpperCase());
+        } catch (IllegalArgumentException exception) {
+            type = null;
+        }
+        if (type != CommandType.ATTACK && type != CommandType.SUPPORT) {
+            throw GameException.badRequest("COMMAND_INVALID_TYPE", "Tipo de comando inválido.");
+        }
+
+        GameVillage target = villageRepository.findById(request.targetVillageId())
+                .filter(village -> village.getWorldId().equals(origin.getWorldId()))
+                .orElseThrow(GameAccess::villageNotFound);
+        if (target.getId().equals(origin.getId())) {
+            throw GameException.badRequest("COMMAND_SAME_VILLAGE", "Escolha outra aldeia como alvo.");
+        }
+        if (type == CommandType.SUPPORT && target.getPlayerId() == null) {
+            throw GameException.badRequest("COMMAND_SUPPORT_BARBARIAN", "Não é possível apoiar aldeias bárbaras.");
+        }
+
+        Map<UnitType, Integer> units = parseUnits(request.units());
+        if (units.isEmpty()) {
+            throw GameException.badRequest("COMMAND_NO_UNITS", "Selecione ao menos uma unidade.");
+        }
+        for (Map.Entry<UnitType, Integer> entry : units.entrySet()) {
+            if (origin.unitCount(entry.getKey()) < entry.getValue()) {
+                throw GameException.conflict("COMMAND_NOT_ENOUGH_UNITS", "Tropas insuficientes na aldeia.");
+            }
+        }
+
+        BuildingType trebuchetTarget = null;
+        if (request.trebuchetTarget() != null && !request.trebuchetTarget().isBlank()) {
+            try {
+                trebuchetTarget = BuildingType.valueOf(request.trebuchetTarget().trim().toUpperCase());
+            } catch (IllegalArgumentException exception) {
+                throw GameException.badRequest("UNKNOWN_BUILDING", "Edifício desconhecido.");
+            }
+        }
+
+        units.forEach((unit, amount) -> {
+            int left = origin.unitCount(unit) - amount;
+            if (left == 0) {
+                origin.getUnits().remove(unit);
+            } else {
+                origin.getUnits().put(unit, left);
+            }
+        });
+        origin.setAwayPopulation(origin.getAwayPopulation() + CommandProcessor.population(units));
+        villageRepository.save(origin);
+
+        long travel = CombatResolver.travelMillis(units, distance(origin, target), context.world().getUnitSpeed());
+        GameCommand command = commandRepository.save(GameCommand.builder()
+                .worldId(origin.getWorldId())
+                .type(type)
+                .originVillageId(origin.getId())
+                .sourceVillageId(origin.getId())
+                .targetVillageId(target.getId())
+                .sentAt(context.now())
+                .arrivesAt(context.now().plusMillis(travel))
+                .trebuchetTarget(trebuchetTarget)
+                .lootWood(0L)
+                .lootStone(0L)
+                .lootIron(0L)
+                .units(units)
+                .build());
+
+        Map<UUID, GameVillage> villages = Map.of(origin.getId(), origin, target.getId(), target);
+        return toCommand(command, origin.getId(), villages, players(villages.values()), context.now());
+    }
+
+    /** Calls troops back within {@link #CANCEL_WINDOW} of sending. */
+    @Transactional
+    public CommandResponse cancel(String authorizationHeader, UUID villageId, UUID commandId) {
+        VillageContext context = access.ownVillage(authorizationHeader, villageId);
+        GameCommand command = commandRepository.findById(commandId)
+                .filter(candidate -> candidate.getOriginVillageId().equals(villageId))
+                .orElseThrow(() -> GameException.notFound("COMMAND_NOT_FOUND", "Comando não encontrado."));
+        if (!isCancellable(command, context.now())) {
+            throw GameException.conflict("COMMAND_NOT_CANCELLABLE", "Este comando não pode mais ser cancelado.");
+        }
+        Duration elapsed = Duration.between(command.getSentAt(), context.now());
+        command.setType(CommandType.RETURN);
+        command.setSourceVillageId(command.getTargetVillageId());
+        command.setTargetVillageId(villageId);
+        command.setSentAt(context.now());
+        command.setArrivesAt(context.now().plus(elapsed));
+        commandRepository.save(command);
+        return toCommand(command, villageId, villagesOf(List.of(command)), players(villagesOf(List.of(command)).values()), context.now());
+    }
+
+    /**
+     * Sends stationed support home. Allowed for the owner of the troops and for the host.
+     */
+    @Transactional
+    public MovementsResponse sendSupportHome(String authorizationHeader, UUID villageId, UUID supportId) {
+        VillageContext context = access.ownVillage(authorizationHeader, villageId);
+        GameSupport support = supportRepository.findById(supportId)
+                .filter(candidate -> candidate.getOriginVillageId().equals(villageId)
+                        || candidate.getHostVillageId().equals(villageId))
+                .orElseThrow(() -> GameException.notFound("SUPPORT_NOT_FOUND", "Apoio não encontrado."));
+
+        GameVillage origin = villageRepository.findById(support.getOriginVillageId()).orElseThrow();
+        GameVillage host = villageRepository.findById(support.getHostVillageId()).orElseThrow();
+        Map<UnitType, Integer> units = new EnumMap<>(support.getUnits());
+        long travel = CombatResolver.travelMillis(units, distance(origin, host), context.world().getUnitSpeed());
+        commandRepository.save(GameCommand.builder()
+                .worldId(support.getWorldId())
+                .type(CommandType.RETURN)
+                .originVillageId(origin.getId())
+                .sourceVillageId(host.getId())
+                .targetVillageId(origin.getId())
+                .sentAt(context.now())
+                .arrivesAt(context.now().plusMillis(travel))
+                .lootWood(0L)
+                .lootStone(0L)
+                .lootIron(0L)
+                .units(units)
+                .build());
+        supportRepository.delete(support);
+        supportRepository.flush();
+        return movements(context);
+    }
+
+    @Transactional(readOnly = true)
+    public MovementsResponse movements(String authorizationHeader, UUID villageId) {
+        return movements(access.ownVillage(authorizationHeader, villageId));
+    }
+
+    private MovementsResponse movements(VillageContext context) {
+        UUID villageId = context.village().getId();
+        List<GameCommand> commands = commandRepository.findByOriginVillageIdOrTargetVillageIdOrderByArrivesAtAsc(villageId, villageId);
+        List<GameSupport> here = supportRepository.findAllByHostVillageId(villageId);
+        List<GameSupport> away = supportRepository.findAllByOriginVillageId(villageId);
+
+        Map<UUID, GameVillage> villages = villagesOf(commands);
+        Set<UUID> extra = new HashSet<>();
+        here.forEach(support -> extra.add(support.getOriginVillageId()));
+        away.forEach(support -> extra.add(support.getHostVillageId()));
+        extra.add(villageId);
+        extra.removeAll(villages.keySet());
+        villageRepository.findAllById(extra).forEach(village -> villages.put(village.getId(), village));
+        Map<UUID, GamePlayer> players = players(villages.values());
+
+        return new MovementsResponse(
+                commands.stream().map(command -> toCommand(command, villageId, villages, players, context.now())).toList(),
+                here.stream().map(support -> toSupport(support, villages, players)).toList(),
+                away.stream().map(support -> toSupport(support, villages, players)).toList()
+        );
+    }
+
+    // ------------------------------------------------------------- reports
+
+    @Transactional(readOnly = true)
+    public ReportListResponse reports(String authorizationHeader, UUID worldId) {
+        AppUser user = access.requireUser(authorizationHeader);
+        access.catchUp();
+        GamePlayer player = access.requirePlayer(user, worldId);
+        List<ReportSummary> reports = reportRepository
+                .findAllByPlayerIdOrderByEventAtDesc(player.getId(), PageRequest.of(0, 100))
+                .stream()
+                .map(report -> new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(), report.getReadAt() != null))
+                .toList();
+        return new ReportListResponse(reportRepository.countByPlayerIdAndReadAtIsNull(player.getId()), reports);
+    }
+
+    @Transactional
+    public ReportResponse report(String authorizationHeader, UUID reportId) {
+        GameReport report = ownReport(authorizationHeader, reportId);
+        if (report.getReadAt() == null) {
+            report.setReadAt(access.now());
+        }
+        return new ReportResponse(
+                report.getId(),
+                report.getKind(),
+                report.getTitle(),
+                report.getEventAt(),
+                objectMapper.readTree(report.getPayload())
+        );
+    }
+
+    @Transactional
+    public void deleteReport(String authorizationHeader, UUID reportId) {
+        reportRepository.delete(ownReport(authorizationHeader, reportId));
+    }
+
+    private GameReport ownReport(String authorizationHeader, UUID reportId) {
+        AppUser user = access.requireUser(authorizationHeader);
+        GameReport report = reportRepository.findById(reportId)
+                .orElseThrow(() -> GameException.notFound("REPORT_NOT_FOUND", "Relatório não encontrado."));
+        GamePlayer player = playerRepository.findById(report.getPlayerId()).orElseThrow();
+        if (!player.getUserId().equals(user.getId())) {
+            throw GameException.notFound("REPORT_NOT_FOUND", "Relatório não encontrado.");
+        }
+        return report;
+    }
+
+    // ------------------------------------------------------------- helpers
+
+    private static double distance(GameVillage a, GameVillage b) {
+        return CombatResolver.distance(a.getX(), a.getY(), b.getX(), b.getY());
+    }
+
+    private static Map<UnitType, Integer> parseUnits(Map<String, Integer> raw) {
+        Map<UnitType, Integer> units = new EnumMap<>(UnitType.class);
+        if (raw == null) {
+            return units;
+        }
+        raw.forEach((name, amount) -> {
+            UnitType unit;
+            try {
+                unit = UnitType.valueOf(name.trim().toUpperCase());
+            } catch (IllegalArgumentException exception) {
+                throw GameException.badRequest("UNKNOWN_UNIT", "Unidade desconhecida.");
+            }
+            if (amount == null || amount < 0) {
+                throw GameException.badRequest("COMMAND_INVALID_AMOUNT", "Quantidade inválida.");
+            }
+            if (amount > 0) {
+                units.merge(unit, amount, Integer::sum);
+            }
+        });
+        return units;
+    }
+
+    private static boolean isCancellable(GameCommand command, Instant now) {
+        return command.getType() != CommandType.RETURN
+                && Duration.between(command.getSentAt(), now).compareTo(CANCEL_WINDOW) < 0;
+    }
+
+    private Map<UUID, GameVillage> villagesOf(List<GameCommand> commands) {
+        Set<UUID> ids = new HashSet<>();
+        commands.forEach(command -> {
+            ids.add(command.getSourceVillageId());
+            ids.add(command.getTargetVillageId());
+        });
+        return villageRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(GameVillage::getId, Function.identity(), (a, b) -> a, HashMap::new));
+    }
+
+    private Map<UUID, GamePlayer> players(java.util.Collection<GameVillage> villages) {
+        Set<UUID> ids = villages.stream()
+                .map(GameVillage::getPlayerId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        return playerRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(GamePlayer::getId, Function.identity()));
+    }
+
+    private static VillageRefResponse ref(GameVillage village, Map<UUID, GamePlayer> players) {
+        if (village == null) {
+            return null;
+        }
+        GamePlayer player = village.getPlayerId() == null ? null : players.get(village.getPlayerId());
+        return new VillageRefResponse(village.getId(), village.getName(), village.getX(), village.getY(),
+                player == null ? null : player.getName());
+    }
+
+    private CommandResponse toCommand(
+            GameCommand command,
+            UUID viewerVillageId,
+            Map<UUID, GameVillage> villages,
+            Map<UUID, GamePlayer> players,
+            Instant now
+    ) {
+        boolean outgoing = command.getOriginVillageId().equals(viewerVillageId);
+        boolean hideUnits = !outgoing && command.getType() == CommandType.ATTACK;
+        ResourceAmounts loot = command.getType() == CommandType.RETURN
+                ? new ResourceAmounts(command.getLootWood(), command.getLootStone(), command.getLootIron())
+                : null;
+        return new CommandResponse(
+                command.getId(),
+                command.getType().name(),
+                outgoing ? "OUTGOING" : "INCOMING",
+                ref(villages.get(command.getSourceVillageId()), players),
+                ref(villages.get(command.getTargetVillageId()), players),
+                command.getSentAt(),
+                command.getArrivesAt(),
+                hideUnits ? null : names(command.getUnits()),
+                loot,
+                outgoing && isCancellable(command, now)
+        );
+    }
+
+    private static SupportResponse toSupport(GameSupport support, Map<UUID, GameVillage> villages, Map<UUID, GamePlayer> players) {
+        return new SupportResponse(
+                support.getId(),
+                ref(villages.get(support.getOriginVillageId()), players),
+                ref(villages.get(support.getHostVillageId()), players),
+                names(support.getUnits())
+        );
+    }
+
+    private static Map<String, Integer> names(Map<UnitType, Integer> units) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        units.forEach((unit, amount) -> result.put(unit.name(), amount));
+        return result;
+    }
+}
