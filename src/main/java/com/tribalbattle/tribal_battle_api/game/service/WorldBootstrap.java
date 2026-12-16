@@ -20,6 +20,7 @@ public class WorldBootstrap implements ApplicationRunner {
 
     private final GameWorldRepository worldRepository;
 
+
     @Value("${app.game.default-world.slug:mundo-1}")
     private String slug;
 

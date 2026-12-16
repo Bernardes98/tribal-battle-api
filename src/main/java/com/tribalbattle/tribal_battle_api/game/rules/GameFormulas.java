@@ -12,6 +12,14 @@ public final class GameFormulas {
 
     private static final double LEVEL_ZERO_PRODUCTION = 5;
 
+    public static final double MAX_LOYALTY = 100;
+    public static final double LOYALTY_REGEN_PER_HOUR = 1;
+    public static final double LOYALTY_AFTER_CONQUEST = 25;
+    public static final int EMISSARY_MIN_DROP = 20;
+    public static final int EMISSARY_MAX_DROP = 35;
+    /** Emissaries refuse to travel further than this many fields. */
+    public static final double EMISSARY_MAX_DISTANCE = 70;
+
     private GameFormulas() {
     }
 

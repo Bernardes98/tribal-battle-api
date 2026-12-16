@@ -40,7 +40,11 @@ public final class ReportPayloads {
             int damagedFrom,
             int damagedTo,
             Loot loot,
-            ScoutInfo scouted
+            ScoutInfo scouted,
+            /** Null when no emissary reached the village. */
+            Integer loyaltyBefore,
+            Integer loyaltyAfter,
+            boolean conquered
     ) {
     }
 

@@ -160,3 +160,24 @@ Endpoints novos (prefixo `/api/v1/game`):
 - `POST /villages/{id}/commands` / `POST /villages/{id}/commands/{commandId}/cancel`
 - `POST /villages/{id}/supports/{supportId}/return`
 - `GET /worlds/{worldId}/reports`, `GET /reports/{id}`, `DELETE /reports/{id}`
+
+## 9. Conquista e tribos
+
+- **Conquista:** o Paço Real (requer Salão do Clã 15, Quartel 10, Mercado 5) recruta
+  Emissários. Cada Emissário que sobrevive a um ataque vencido tira 20–35 de lealdade
+  (alcance máximo de 70 campos). Com lealdade ≤ 0 a aldeia muda de dono, fica com 25 de
+  lealdade, perde as filas e um Emissário fica nela. A lealdade regenera 1/h (× velocidade).
+  Quem perde todas as aldeias pode recomeçar no mesmo mundo (`POST /worlds/{id}/join`).
+- **Tribos:** fundar, convidar por nome, aceitar/recusar, cargos (Fundador, Líder, Membro),
+  transferência de fundador, expulsão, sair (o fundador passa a tribo adiante; o último
+  dissolve), diplomacia unilateral (Aliado, Pacto, Inimigo). O mapa traz a sigla da tribo e a
+  relação de cada aldeia vista pela tribo do jogador.
+- **Ranking e perfis:** pontos ficam gravados na aldeia; `VillageSettler` aplica a cada 15 s
+  as construções concluídas de aldeias que ninguém abriu, para o mapa e o ranking não ficarem
+  defasados.
+
+Endpoints novos (prefixo `/api/v1/game`): `GET /worlds/{id}/tribe`, `POST /worlds/{id}/tribes`,
+`GET|PATCH|DELETE /tribes/{id}`, `POST /tribes/{id}/leave`, `POST /tribes/{id}/invites`,
+`POST /invites/{id}/accept`, `DELETE /invites/{id}`, `PUT /tribes/{id}/members/{playerId}/role`,
+`DELETE /tribes/{id}/members/{playerId}`, `PUT /tribes/{id}/relations/{otherId}`,
+`GET /worlds/{id}/ranking`, `GET /players/{id}`.

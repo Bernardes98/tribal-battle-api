@@ -175,8 +175,8 @@ class GameIntegrationTest {
     void configListsBuildingsAndUnits() throws Exception {
         mockMvc.perform(get("/api/v1/game/config"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.buildings.length()").value(12))
-                .andExpect(jsonPath("$.units.length()").value(9));
+                .andExpect(jsonPath("$.buildings.length()").value(13))
+                .andExpect(jsonPath("$.units.length()").value(10));
     }
 
     private String register(String prefix) throws Exception {

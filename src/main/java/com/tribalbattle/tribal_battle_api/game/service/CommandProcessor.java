@@ -90,8 +90,16 @@ public class CommandProcessor {
         this.transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
+    /** Loyalty removed by one surviving emissary; replaceable in tests. */
+    private java.util.function.IntSupplier emissaryDrop = () -> ThreadLocalRandom.current()
+            .nextInt(GameFormulas.EMISSARY_MIN_DROP, GameFormulas.EMISSARY_MAX_DROP + 1);
+
     public void setLuck(DoubleSupplier luck) {
         this.luck = luck;
+    }
+
+    public void setEmissaryDrop(java.util.function.IntSupplier emissaryDrop) {
+        this.emissaryDrop = emissaryDrop;
     }
 
     public void processDue(Instant now) {
@@ -131,6 +139,7 @@ public class CommandProcessor {
 
     private void resolveAttack(GameWorld world, GameCommand command) {
         Instant at = command.getArrivesAt();
+        VillageRef defenderBefore = ref(villageRepository.findById(command.getTargetVillageId()).orElseThrow());
         GameVillage origin = villageRepository.findById(command.getOriginVillageId()).orElseThrow();
         GameVillage target = villageRepository.findById(command.getTargetVillageId()).orElseThrow();
         VillageEngine.synchronize(target, world.getSpeed(), at);
@@ -204,6 +213,32 @@ public class CommandProcessor {
             loot = plunder(target, capacity);
         }
 
+        // Emissaries lower loyalty; at zero the village changes hands
+        Integer loyaltyBefore = null;
+        Integer loyaltyAfter = null;
+        boolean conquered = false;
+        int survivingEmissaries = survivors.getOrDefault(UnitType.EMISSARY, 0);
+        boolean foreign = target.getPlayerId() == null || !target.getPlayerId().equals(origin.getPlayerId());
+        if (outcome.battle() && outcome.attackerWon() && survivingEmissaries > 0 && foreign && origin.getPlayerId() != null) {
+            double loyalty = target.getLoyalty();
+            loyaltyBefore = (int) Math.floor(loyalty);
+            for (int i = 0; i < survivingEmissaries; i++) {
+                loyalty -= emissaryDrop.getAsInt();
+            }
+            if (loyalty <= 0) {
+                conquered = true;
+                conquer(target, origin);
+                // One emissary stays to govern the village.
+                survivors.merge(UnitType.EMISSARY, -1, Integer::sum);
+                survivors.remove(UnitType.EMISSARY, 0);
+                origin.setAwayPopulation(origin.getAwayPopulation() - UnitType.EMISSARY.population());
+                loyalty = GameFormulas.LOYALTY_AFTER_CONQUEST;
+            }
+            target.setLoyalty(loyalty);
+            loyaltyAfter = (int) Math.floor(loyalty);
+        }
+        VillageEngine.refreshPoints(target);
+
         // Survivors walk home with the loot
         if (!survivors.isEmpty()) {
             double distance = CombatResolver.distance(origin.getX(), origin.getY(), target.getX(), target.getY());
@@ -228,7 +263,7 @@ public class CommandProcessor {
 
         // Reports
         VillageRef attackerRef = ref(origin);
-        VillageRef defenderRef = ref(target);
+        VillageRef defenderRef = conquered ? defenderBefore : ref(target);
         boolean attackerSawDefenders = survivorsBesides(survivors) || outcome.scoutsSurvived();
         ScoutInfo scouted = outcome.scoutsSurvived()
                 ? new ScoutInfo(
@@ -244,23 +279,39 @@ public class CommandProcessor {
 
         boolean scoutOnly = !outcome.battle();
         if (origin.getPlayerId() != null) {
-            String kind = scoutOnly ? "SCOUT" : outcome.attackerWon() ? "ATTACK_WON" : "ATTACK_LOST";
+            String kind = conquered ? "CONQUEST" : scoutOnly ? "SCOUT" : outcome.attackerWon() ? "ATTACK_WON" : "ATTACK_LOST";
             report(command.getWorldId(), origin.getPlayerId(), kind,
                     (scoutOnly ? "Espionagem: " : "Ataque: ") + origin.getName() + " → " + target.getName(), at,
                     new BattleReport(attackerRef, defenderRef, outcome.attackerWon(), luckValue, attackerLine,
                             attackerSawDefenders ? defenderLine : null, wallBefore, outcome.wallAfter(),
-                            damagedBuilding, damagedFrom, damagedTo, lootLine, scouted));
+                            damagedBuilding, damagedFrom, damagedTo, lootLine, scouted,
+                            loyaltyBefore, loyaltyAfter, conquered));
         }
-        if (target.getPlayerId() != null && (!scoutOnly || outcome.scoutsLost() > 0)) {
-            String kind = outcome.attackerWon() && !scoutOnly ? "DEFENSE_LOST" : "DEFENSE_WON";
-            report(command.getWorldId(), target.getPlayerId(), kind,
+        UUID defenderPlayer = defenderBefore.playerId();
+        if (defenderPlayer != null && (!scoutOnly || outcome.scoutsLost() > 0)) {
+            String kind = conquered ? "VILLAGE_LOST" : outcome.attackerWon() && !scoutOnly ? "DEFENSE_LOST" : "DEFENSE_WON";
+            report(command.getWorldId(), defenderPlayer, kind,
                     (scoutOnly ? "Batedores avistados: " : "Defesa: ") + target.getName() + " atacada por " + origin.getName(), at,
                     new BattleReport(attackerRef, defenderRef, outcome.attackerWon(), luckValue,
                             // The defender sees what attacked only if some attacker died or the defense held.
                             attackerLost.isEmpty() && outcome.attackerWon() ? null : attackerLine,
                             defenderLine, wallBefore, outcome.wallAfter(),
-                            damagedBuilding, damagedFrom, damagedTo, lootLine, null));
+                            damagedBuilding, damagedFrom, damagedTo, lootLine, null,
+                            loyaltyBefore, loyaltyAfter, conquered));
         }
+    }
+
+    /**
+     * Hands the village to the attacker. Its queues are lost; its own troops already died in the battle.
+     */
+    private void conquer(GameVillage target, GameVillage origin) {
+        target.setPlayerId(origin.getPlayerId());
+        target.getBuildOrders().clear();
+        target.getRecruitOrders().clear();
+        if (target.getName().equals("Aldeia bárbara")) {
+            target.setName("Aldeia conquistada");
+        }
+        log.info("Village {} conquered by player {}", target.getId(), origin.getPlayerId());
     }
 
     private long[] plunder(GameVillage target, long capacity) {

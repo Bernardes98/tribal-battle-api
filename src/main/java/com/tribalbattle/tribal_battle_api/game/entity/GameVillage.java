@@ -71,6 +71,15 @@ public class GameVillage {
     @Column(nullable = false)
     private Double iron;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private Double loyalty = 100.0;
+
+    /** Cached from building levels; refreshed whenever the village is synchronized. */
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer points = 0;
+
     /** Population of own units currently outside the village (travelling or supporting). */
     @Builder.Default
     @Column(name = "away_population", nullable = false)

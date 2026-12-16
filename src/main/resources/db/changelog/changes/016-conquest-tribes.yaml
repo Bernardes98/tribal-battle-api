@@ -1,0 +1,57 @@
+databaseChangeLog:
+  - changeSet:
+      id: 016-conquest-tribes
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_village
+            columns:
+              - column: { name: loyalty, type: DOUBLE PRECISION, defaultValueNumeric: 100, constraints: { nullable: false } }
+              - column: { name: points, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - createIndex: { tableName: game_build_order, indexName: idx_game_build_order_finishes, columns: [ { column: { name: finishes_at } } ] }
+
+        - createTable:
+            tableName: game_tribe
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_tribe } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: name, type: VARCHAR(40), constraints: { nullable: false } }
+              - column: { name: tag, type: VARCHAR(6), constraints: { nullable: false } }
+              - column: { name: description, type: VARCHAR(2000), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_tribe, baseColumnNames: world_id, referencedTableName: game_world, referencedColumnNames: id, constraintName: fk_game_tribe_world, onDelete: CASCADE }
+        - addUniqueConstraint: { tableName: game_tribe, columnNames: "world_id, tag", constraintName: uk_game_tribe_tag }
+        - addUniqueConstraint: { tableName: game_tribe, columnNames: "world_id, name", constraintName: uk_game_tribe_name }
+
+        - createTable:
+            tableName: game_tribe_member
+            columns:
+              - column: { name: player_id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_tribe_member } }
+              - column: { name: tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: role, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: joined_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_tribe_member, baseColumnNames: player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_tribe_member_player, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_tribe_member, baseColumnNames: tribe_id, referencedTableName: game_tribe, referencedColumnNames: id, constraintName: fk_game_tribe_member_tribe, onDelete: CASCADE }
+        - createIndex: { tableName: game_tribe_member, indexName: idx_game_tribe_member_tribe, columns: [ { column: { name: tribe_id } } ] }
+
+        - createTable:
+            tableName: game_tribe_invite
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_tribe_invite } }
+              - column: { name: tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_tribe_invite, baseColumnNames: tribe_id, referencedTableName: game_tribe, referencedColumnNames: id, constraintName: fk_game_tribe_invite_tribe, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_tribe_invite, baseColumnNames: player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_tribe_invite_player, onDelete: CASCADE }
+        - addUniqueConstraint: { tableName: game_tribe_invite, columnNames: "tribe_id, player_id", constraintName: uk_game_tribe_invite }
+
+        - createTable:
+            tableName: game_tribe_relation
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_tribe_relation } }
+              - column: { name: tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: other_tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: type, type: VARCHAR(10), constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_tribe_relation, baseColumnNames: tribe_id, referencedTableName: game_tribe, referencedColumnNames: id, constraintName: fk_game_tribe_relation_tribe, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_tribe_relation, baseColumnNames: other_tribe_id, referencedTableName: game_tribe, referencedColumnNames: id, constraintName: fk_game_tribe_relation_other, onDelete: CASCADE }
+        - addUniqueConstraint: { tableName: game_tribe_relation, columnNames: "tribe_id, other_tribe_id", constraintName: uk_game_tribe_relation }

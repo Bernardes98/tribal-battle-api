@@ -167,6 +167,7 @@ public final class GameDtos {
             ProductionRates production,
             long storageCapacity,
             long hiddenCapacity,
+            int loyalty,
             PopulationResponse population,
             List<BuildingResponse> buildings,
             List<BuildOrderResponse> buildQueue,
@@ -185,7 +186,11 @@ public final class GameDtos {
             UUID playerId,
             String playerName,
             /** OWN, PLAYER or BARBARIAN. */
-            String owner
+            String owner,
+            UUID tribeId,
+            String tribeTag,
+            /** Seen from the viewer's tribe: TRIBE, ALLY, NAP, ENEMY or null. */
+            String relation
     ) {
     }
 

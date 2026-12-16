@@ -1,0 +1,84 @@
+package com.tribalbattle.tribal_battle_api.game.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+public final class TribeDtos {
+
+    private TribeDtos() {
+    }
+
+    public record CreateTribeRequest(
+            @NotBlank @Size(min = 3, max = 40) String name,
+            @NotBlank @Pattern(regexp = "[A-Za-z0-9]{2,6}", message = "2 a 6 letras ou números") String tag,
+            @Size(max = 2000) String description
+    ) {
+    }
+
+    public record UpdateTribeRequest(@Size(max = 2000) String description) {
+    }
+
+    public record InviteRequest(@NotBlank @Size(max = 50) String playerName) {
+    }
+
+    public record RoleRequest(@NotBlank String role) {
+    }
+
+    public record RelationRequest(@NotBlank String type) {
+    }
+
+    public record TribeRef(UUID id, String name, String tag) {
+    }
+
+    public record MemberResponse(UUID playerId, String name, String role, long points, long villages, Instant joinedAt) {
+    }
+
+    public record RelationResponse(TribeRef tribe, String type) {
+    }
+
+    public record InviteResponse(UUID id, TribeRef tribe, UUID playerId, String playerName, Instant createdAt) {
+    }
+
+    public record TribeResponse(
+            UUID id,
+            String name,
+            String tag,
+            String description,
+            long points,
+            List<MemberResponse> members,
+            /** Only visible to members. */
+            List<RelationResponse> relations,
+            /** Only visible to leaders. */
+            List<InviteResponse> invites,
+            boolean member,
+            boolean canManage
+    ) {
+    }
+
+    public record MyTribeResponse(TribeResponse tribe, String role, List<InviteResponse> invites) {
+    }
+
+    public record PlayerRankResponse(int rank, UUID playerId, String name, TribeRef tribe, long points, long villages, boolean me) {
+    }
+
+    public record TribeRankResponse(int rank, UUID tribeId, String name, String tag, long points, long members, long villages, boolean mine) {
+    }
+
+    public record RankingResponse(List<PlayerRankResponse> players, List<TribeRankResponse> tribes) {
+    }
+
+    public record PlayerProfileResponse(
+            UUID id,
+            String name,
+            TribeRef tribe,
+            int points,
+            int rank,
+            List<GameDtos.VillageSummary> villages
+    ) {
+    }
+}

@@ -21,6 +21,7 @@ import java.time.Clock;
 public class CommandScheduler {
 
     private final CommandProcessor processor;
+    private final VillageSettler settler;
     private final Clock gameClock;
 
     @Scheduled(fixedDelayString = "${app.game.scheduler.delay-ms:1000}")
@@ -29,6 +30,16 @@ public class CommandScheduler {
             processor.processDue(gameClock.instant());
         } catch (RuntimeException exception) {
             log.warn("Command processing failed; will retry on next tick", exception);
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${app.game.scheduler.settle-delay-ms:15000}")
+    public void settle() {
+        try {
+            settler.settle(gameClock.instant());
+        } catch (RuntimeException exception) {
+            // Usually an optimistic-lock clash with a player action; the next run picks it up.
+            log.debug("Village settling skipped", exception);
         }
     }
 }

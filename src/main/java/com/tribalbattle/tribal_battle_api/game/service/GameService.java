@@ -110,8 +110,13 @@ public class GameService {
         AppUser user = requireUser(authorizationHeader);
         GameWorld world = requireWorld(worldId);
 
-        if (playerRepository.findByWorldIdAndUserId(worldId, user.getId()).isPresent()) {
-            throw GameException.conflict("WORLD_ALREADY_JOINED", "Você já joga neste mundo.");
+        java.util.Optional<GamePlayer> existing = playerRepository.findByWorldIdAndUserId(worldId, user.getId());
+        if (existing.isPresent()) {
+            if (villageRepository.countByPlayerId(existing.get().getId()) > 0) {
+                throw GameException.conflict("WORLD_ALREADY_JOINED", "Você já joga neste mundo.");
+            }
+            // Lost every village: start over with a fresh one, keeping name and tribe.
+            return settle(world, existing.get());
         }
 
         String name = requestedName == null || requestedName.isBlank()
@@ -127,13 +132,17 @@ public class GameService {
                 .name(name)
                 .build());
 
-        long existingPlayers = playerRepository.countByWorldId(worldId) - 1;
+        return settle(world, player);
+    }
+
+    private PlayerResponse settle(GameWorld world, GamePlayer player) {
+        long existingPlayers = playerRepository.countByWorldId(world.getId()) - 1;
         int[] position = findFreePosition(world, existingPlayers);
 
         GameVillage village = GameVillage.builder()
-                .worldId(worldId)
+                .worldId(world.getId())
                 .playerId(player.getId())
-                .name(defaultVillageName(name))
+                .name(defaultVillageName(player.getName()))
                 .x(position[0])
                 .y(position[1])
                 .build();
@@ -285,6 +294,7 @@ public class GameService {
             barbarian.getBuildings().put(BuildingType.IRON_MINE, random.nextInt(1, 5));
             barbarian.getBuildings().put(BuildingType.WAREHOUSE, 3);
             barbarian.getBuildings().put(BuildingType.PALISADE, random.nextInt(0, 2));
+            VillageEngine.refreshPoints(barbarian);
             int lancers = random.nextInt(0, 8);
             if (lancers > 0) {
                 barbarian.getUnits().put(UnitType.LANCER, lancers);
@@ -430,6 +440,7 @@ public class GameService {
                 ),
                 VillageEngine.storageCapacity(village),
                 GameFormulas.hiddenCapacity(village.level(BuildingType.HIDEOUT)),
+                (int) Math.floor(village.getLoyalty()),
                 new PopulationResponse(
                         VillageEngine.populationUsed(village),
                         VillageEngine.populationCapacity(village)

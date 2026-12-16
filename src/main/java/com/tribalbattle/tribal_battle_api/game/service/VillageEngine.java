@@ -43,6 +43,13 @@ public final class VillageEngine {
         village.setStone((double) GameFormulas.STARTING_RESOURCES);
         village.setIron((double) GameFormulas.STARTING_RESOURCES);
         village.setResourcesUpdatedAt(now);
+        village.setLoyalty(GameFormulas.MAX_LOYALTY);
+        village.setAwayPopulation(0);
+        refreshPoints(village);
+    }
+
+    public static void refreshPoints(GameVillage village) {
+        village.setPoints(points(village));
     }
 
     // ------------------------------------------------------------ time flow
@@ -63,6 +70,7 @@ public final class VillageEngine {
         }
 
         accrue(village, worldSpeed, now);
+        refreshPoints(village);
 
         for (RecruitOrder order : new ArrayList<>(village.getRecruitOrders())) {
             long elapsed = Duration.between(order.getStartedAt(), now).toMillis();
@@ -92,6 +100,8 @@ public final class VillageEngine {
         village.setWood(grow(village.getWood(), productionPerHour(village, BuildingType.LUMBER_CAMP, worldSpeed) * hours, cap));
         village.setStone(grow(village.getStone(), productionPerHour(village, BuildingType.QUARRY, worldSpeed) * hours, cap));
         village.setIron(grow(village.getIron(), productionPerHour(village, BuildingType.IRON_MINE, worldSpeed) * hours, cap));
+        double loyalty = village.getLoyalty() == null ? GameFormulas.MAX_LOYALTY : village.getLoyalty();
+        village.setLoyalty(Math.min(GameFormulas.MAX_LOYALTY, loyalty + GameFormulas.LOYALTY_REGEN_PER_HOUR * worldSpeed * hours));
         village.setResourcesUpdatedAt(until);
     }
 

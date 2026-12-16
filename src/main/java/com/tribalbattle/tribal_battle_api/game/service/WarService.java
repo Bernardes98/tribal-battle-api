@@ -27,6 +27,7 @@ import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import com.tribalbattle.tribal_battle_api.game.rules.CombatResolver;
 import com.tribalbattle.tribal_battle_api.game.rules.CommandType;
+import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
 import com.tribalbattle.tribal_battle_api.game.service.GameAccess.VillageContext;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +66,7 @@ public class WarService {
     private final GameSupportRepository supportRepository;
     private final GameReportRepository reportRepository;
     private final ObjectMapper objectMapper;
+    private final TribeService tribeService;
 
     // ----------------------------------------------------------------- map
 
@@ -79,20 +81,25 @@ public class WarService {
         List<GameVillage> villages = villageRepository.findAllByWorldIdAndXBetweenAndYBetween(
                 worldId, x - r, x + r, y - r, y + r);
         Map<UUID, GamePlayer> players = players(villages);
+        Map<UUID, TribeService.PlayerAffiliation> affiliations = tribeService.affiliations(me, players.keySet());
 
         List<MapVillage> result = villages.stream()
                 .map(village -> {
                     GamePlayer owner = village.getPlayerId() == null ? null : players.get(village.getPlayerId());
                     String kind = owner == null ? "BARBARIAN" : owner.getId().equals(me.getId()) ? "OWN" : "PLAYER";
+                    TribeService.PlayerAffiliation affiliation = owner == null ? null : affiliations.get(owner.getId());
                     return new MapVillage(
                             village.getId(),
                             village.getName(),
                             village.getX(),
                             village.getY(),
-                            VillageEngine.points(village),
+                            village.getPoints(),
                             owner == null ? null : owner.getId(),
                             owner == null ? null : owner.getName(),
-                            kind
+                            kind,
+                            affiliation == null ? null : affiliation.tribeId(),
+                            affiliation == null ? null : affiliation.tribeTag(),
+                            affiliation == null ? null : affiliation.relation()
                     );
                 })
                 .toList();
@@ -145,9 +152,19 @@ public class WarService {
             throw GameException.badRequest("COMMAND_SUPPORT_BARBARIAN", "Não é possível apoiar aldeias bárbaras.");
         }
 
+        if (type == CommandType.ATTACK && origin.getPlayerId().equals(target.getPlayerId())) {
+            throw GameException.badRequest("COMMAND_OWN_VILLAGE", "Você não pode atacar suas próprias aldeias.");
+        }
+
         Map<UnitType, Integer> units = parseUnits(request.units());
         if (units.isEmpty()) {
             throw GameException.badRequest("COMMAND_NO_UNITS", "Selecione ao menos uma unidade.");
+        }
+        if (units.containsKey(UnitType.EMISSARY) && distance(origin, target) > GameFormulas.EMISSARY_MAX_DISTANCE) {
+            throw GameException.conflict(
+                    "COMMAND_EMISSARY_TOO_FAR",
+                    "Emissários não viajam mais de " + (int) GameFormulas.EMISSARY_MAX_DISTANCE + " campos."
+            );
         }
         for (Map.Entry<UnitType, Integer> entry : units.entrySet()) {
             if (origin.unitCount(entry.getKey()) < entry.getValue()) {

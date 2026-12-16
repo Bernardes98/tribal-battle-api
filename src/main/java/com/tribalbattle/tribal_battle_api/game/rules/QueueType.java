@@ -7,7 +7,8 @@ package com.tribalbattle.tribal_battle_api.game.rules;
 public enum QueueType {
     INFANTRY(BuildingType.BARRACKS),
     CAVALRY(BuildingType.STABLE),
-    SIEGE(BuildingType.WORKSHOP);
+    SIEGE(BuildingType.WORKSHOP),
+    COURT(BuildingType.COURT);
 
     private final BuildingType building;
 
