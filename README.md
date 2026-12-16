@@ -113,3 +113,25 @@ A aplicação aceita:
 - `FRONTEND_ORIGIN`
 
 Sem variáveis definidas, usa os valores locais do `compose.yaml`.
+
+## 7. Jogo (núcleo da aldeia)
+
+Módulo `game` com mundos, jogadores e aldeias. O tempo é calculado sob demanda:
+cada leitura ou ação na aldeia aplica produção, construções e recrutamentos concluídos
+até o instante atual (`VillageEngine.synchronize`).
+
+Um mundo padrão (`mundo-1`) é criado na inicialização. Configurável por
+`app.game.default-world.{slug,name,size,speed,unit-speed}`.
+
+Endpoints (Bearer token), prefixo `/api/v1/game`:
+
+- `GET /config` – definições de edifícios e unidades
+- `GET /worlds` – mundos
+- `POST /worlds/{worldId}/join` – entra no mundo e recebe a aldeia inicial
+- `GET /worlds/{worldId}/me` – jogador e suas aldeias
+- `GET /villages/{id}` – estado da aldeia
+- `PATCH /villages/{id}` – renomear
+- `POST /villages/{id}/build` / `DELETE /villages/{id}/build/{orderId}`
+- `POST /villages/{id}/recruit` / `DELETE /villages/{id}/recruit/{orderId}`
+
+Regras de balanceamento: `game/rules` (`BuildingType`, `UnitType`, `GameFormulas`).

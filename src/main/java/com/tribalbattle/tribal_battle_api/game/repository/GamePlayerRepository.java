@@ -1,0 +1,19 @@
+package com.tribalbattle.tribal_battle_api.game.repository;
+
+import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface GamePlayerRepository extends JpaRepository<GamePlayer, UUID> {
+
+    Optional<GamePlayer> findByWorldIdAndUserId(UUID worldId, UUID userId);
+
+    List<GamePlayer> findAllByUserId(UUID userId);
+
+    long countByWorldId(UUID worldId);
+
+    boolean existsByWorldIdAndNameIgnoreCase(UUID worldId, String name);
+}

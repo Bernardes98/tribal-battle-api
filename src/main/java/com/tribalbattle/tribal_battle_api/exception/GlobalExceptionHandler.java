@@ -2,6 +2,8 @@ package com.tribalbattle.tribal_battle_api.exception;
 
 import com.tribalbattle.tribal_battle_api.armypreset.exception.ArmyPresetNotFoundException;
 import com.tribalbattle.tribal_battle_api.auth.exception.AuthException;
+import com.tribalbattle.tribal_battle_api.game.service.GameException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import com.tribalbattle.tribal_battle_api.simulationhistory.exception.SimulationHistoryNotFoundException;
 import com.tribalbattle.tribal_battle_api.web.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,6 +34,32 @@ public class GlobalExceptionHandler {
                 exception.getStatus(),
                 exception.getCode(),
                 exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(GameException.class)
+    public ResponseEntity<ApiErrorResponse> handleGameException(
+            GameException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                exception.getStatus(),
+                exception.getCode(),
+                exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiErrorResponse> handleOptimisticLock(
+            ObjectOptimisticLockingFailureException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                "CONCURRENT_UPDATE",
+                "The resource changed in the meantime. Please retry.",
                 request
         );
     }

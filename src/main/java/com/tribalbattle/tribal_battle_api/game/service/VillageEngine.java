@@ -1,0 +1,407 @@
+package com.tribalbattle.tribal_battle_api.game.service;
+
+import com.tribalbattle.tribal_battle_api.game.entity.BuildOrder;
+import com.tribalbattle.tribal_battle_api.game.entity.GameVillage;
+import com.tribalbattle.tribal_battle_api.game.entity.RecruitOrder;
+import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
+import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
+import com.tribalbattle.tribal_battle_api.game.rules.QueueType;
+import com.tribalbattle.tribal_battle_api.game.rules.Resources;
+import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Pure game logic for one village. Time only advances when
+ * {@link #synchronize(GameVillage, double, Instant)} is called, which
+ * replays every queue event up to {@code now} in order.
+ */
+public final class VillageEngine {
+
+    private static final double MILLIS_PER_HOUR = 3_600_000d;
+
+    private VillageEngine() {
+    }
+
+    // ----------------------------------------------------------------- setup
+
+    public static void initialize(GameVillage village, Instant now) {
+        Map<BuildingType, Integer> buildings = new EnumMap<>(BuildingType.class);
+        for (BuildingType building : BuildingType.values()) {
+            buildings.put(building, building.startLevel());
+        }
+        village.setBuildings(buildings);
+        village.setUnits(new EnumMap<>(UnitType.class));
+        village.setWood((double) GameFormulas.STARTING_RESOURCES);
+        village.setStone((double) GameFormulas.STARTING_RESOURCES);
+        village.setIron((double) GameFormulas.STARTING_RESOURCES);
+        village.setResourcesUpdatedAt(now);
+    }
+
+    // ------------------------------------------------------------ time flow
+
+    /**
+     * Applies production, finished constructions and finished recruits up to {@code now}.
+     */
+    public static void synchronize(GameVillage village, double worldSpeed, Instant now) {
+        List<BuildOrder> due = village.getBuildOrders().stream()
+                .filter(order -> !order.getFinishesAt().isAfter(now))
+                .sorted(Comparator.comparing(BuildOrder::getFinishesAt))
+                .toList();
+
+        for (BuildOrder order : due) {
+            accrue(village, worldSpeed, order.getFinishesAt());
+            village.getBuildings().put(order.getBuilding(), order.getTargetLevel());
+            village.getBuildOrders().remove(order);
+        }
+
+        accrue(village, worldSpeed, now);
+
+        for (RecruitOrder order : new ArrayList<>(village.getRecruitOrders())) {
+            long elapsed = Duration.between(order.getStartedAt(), now).toMillis();
+            if (elapsed <= 0) {
+                continue;
+            }
+            int done = (int) Math.min(order.getAmount(), elapsed / order.getUnitMillis());
+            int delta = done - order.getCompleted();
+            if (delta > 0) {
+                village.getUnits().merge(order.getUnit(), delta, Integer::sum);
+                order.setCompleted(done);
+            }
+            if (done >= order.getAmount()) {
+                village.getRecruitOrders().remove(order);
+            }
+        }
+    }
+
+    private static void accrue(GameVillage village, double worldSpeed, Instant until) {
+        Instant from = village.getResourcesUpdatedAt();
+        if (!until.isAfter(from)) {
+            return;
+        }
+        double hours = Duration.between(from, until).toMillis() / MILLIS_PER_HOUR;
+        long cap = storageCapacity(village);
+
+        village.setWood(grow(village.getWood(), productionPerHour(village, BuildingType.LUMBER_CAMP, worldSpeed) * hours, cap));
+        village.setStone(grow(village.getStone(), productionPerHour(village, BuildingType.QUARRY, worldSpeed) * hours, cap));
+        village.setIron(grow(village.getIron(), productionPerHour(village, BuildingType.IRON_MINE, worldSpeed) * hours, cap));
+        village.setResourcesUpdatedAt(until);
+    }
+
+    private static double grow(double current, double gain, long cap) {
+        if (current >= cap) {
+            return current;
+        }
+        return Math.min(cap, current + gain);
+    }
+
+    // ------------------------------------------------------------- queries
+
+    public static double productionPerHour(GameVillage village, BuildingType building, double worldSpeed) {
+        return GameFormulas.productionPerHour(village.level(building), worldSpeed);
+    }
+
+    public static long storageCapacity(GameVillage village) {
+        return GameFormulas.storageCapacity(village.level(BuildingType.WAREHOUSE));
+    }
+
+    public static int populationCapacity(GameVillage village) {
+        return GameFormulas.populationCapacity(village.level(BuildingType.HOMESTEAD));
+    }
+
+    /**
+     * Population used by buildings (including queued levels) and units
+     * (including units still in recruitment).
+     */
+    public static int populationUsed(GameVillage village) {
+        int used = 0;
+        for (BuildingType building : BuildingType.values()) {
+            used += building.populationAt(queuedLevel(village, building));
+        }
+        for (Map.Entry<UnitType, Integer> entry : village.getUnits().entrySet()) {
+            used += entry.getKey().population() * entry.getValue();
+        }
+        for (RecruitOrder order : village.getRecruitOrders()) {
+            used += order.getUnit().population() * order.remaining();
+        }
+        return used;
+    }
+
+    /** Level the building will have once its queued orders finish. */
+    public static int queuedLevel(GameVillage village, BuildingType building) {
+        return village.getBuildOrders().stream()
+                .filter(order -> order.getBuilding() == building)
+                .mapToInt(BuildOrder::getTargetLevel)
+                .max()
+                .orElse(village.level(building));
+    }
+
+    public static int points(GameVillage village) {
+        int points = 0;
+        for (BuildingType building : BuildingType.values()) {
+            points += building.pointsAt(village.level(building));
+        }
+        return points;
+    }
+
+    public static Resources stock(GameVillage village) {
+        return new Resources(
+                (long) Math.floor(village.getWood()),
+                (long) Math.floor(village.getStone()),
+                (long) Math.floor(village.getIron())
+        );
+    }
+
+    /** Requirements not yet met by current (not queued) building levels. */
+    public static Map<BuildingType, Integer> missingRequirements(GameVillage village, BuildingType building) {
+        Map<BuildingType, Integer> missing = new EnumMap<>(BuildingType.class);
+        building.requirements().forEach((required, level) -> {
+            if (village.level(required) < level) {
+                missing.put(required, level);
+            }
+        });
+        return missing;
+    }
+
+    /**
+     * Why the next level of {@code building} cannot be queued right now, or null if it can.
+     */
+    public static String upgradeBlocker(GameVillage village, BuildingType building) {
+        int target = queuedLevel(village, building) + 1;
+        if (target > building.maxLevel()) {
+            return "MAX_LEVEL";
+        }
+        if (village.getBuildOrders().size() >= GameFormulas.MAX_BUILD_QUEUE) {
+            return "QUEUE_FULL";
+        }
+        if (!missingRequirements(village, building).isEmpty()) {
+            return "REQUIREMENTS";
+        }
+        int extraPopulation = building.populationAt(target) - building.populationAt(target - 1);
+        if (populationUsed(village) + extraPopulation > populationCapacity(village)) {
+            return "POPULATION";
+        }
+        Resources cost = building.costFor(target);
+        if (exceedsStorage(village, cost)) {
+            return "STORAGE";
+        }
+        if (!canAfford(village, cost)) {
+            return "RESOURCES";
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------- actions
+
+    public static BuildOrder enqueueBuild(GameVillage village, BuildingType building, double worldSpeed, Instant now) {
+        String blocker = upgradeBlocker(village, building);
+        if (blocker != null) {
+            throw GameException.conflict("BUILD_" + blocker, buildBlockerMessage(blocker, building));
+        }
+
+        int target = queuedLevel(village, building) + 1;
+        Resources cost = building.costFor(target);
+        // Hall bonus uses the hall level the construction will start with.
+        int hallLevel = queuedLevel(village, BuildingType.HALL);
+        long seconds = GameFormulas.buildSeconds(building, target, hallLevel, worldSpeed);
+
+        Instant start = village.getBuildOrders().stream()
+                .map(BuildOrder::getFinishesAt)
+                .max(Comparator.naturalOrder())
+                .filter(last -> last.isAfter(now))
+                .orElse(now);
+
+        pay(village, cost);
+
+        BuildOrder order = BuildOrder.builder()
+                .village(village)
+                .building(building)
+                .targetLevel(target)
+                .startedAt(start)
+                .finishesAt(start.plusSeconds(seconds))
+                .costWood(cost.wood())
+                .costStone(cost.stone())
+                .costIron(cost.iron())
+                .build();
+        village.getBuildOrders().add(order);
+        return order;
+    }
+
+    public static void cancelBuild(GameVillage village, UUID orderId, Instant now) {
+        BuildOrder order = village.getBuildOrders().stream()
+                .filter(candidate -> candidate.getId().equals(orderId))
+                .findFirst()
+                .orElseThrow(() -> GameException.notFound("BUILD_ORDER_NOT_FOUND", "Construção não encontrada na fila."));
+
+        boolean higherQueued = village.getBuildOrders().stream()
+                .anyMatch(other -> other.getBuilding() == order.getBuilding()
+                        && other.getTargetLevel() > order.getTargetLevel());
+        if (higherQueued) {
+            throw GameException.conflict(
+                    "BUILD_CANCEL_HIGHER_FIRST",
+                    "Cancele primeiro o nível mais alto deste edifício."
+            );
+        }
+
+        village.getBuildOrders().remove(order);
+        refund(village, new Resources(order.getCostWood(), order.getCostStone(), order.getCostIron()));
+
+        List<BuildOrder> remaining = new ArrayList<>(village.getBuildOrders());
+        remaining.sort(Comparator.comparing(BuildOrder::getStartedAt));
+        Instant cursor = now;
+        for (BuildOrder pending : remaining) {
+            if (!pending.getStartedAt().isAfter(now)) {
+                cursor = pending.getFinishesAt();
+                continue;
+            }
+            Duration duration = Duration.between(pending.getStartedAt(), pending.getFinishesAt());
+            pending.setStartedAt(cursor);
+            pending.setFinishesAt(cursor.plus(duration));
+            cursor = pending.getFinishesAt();
+        }
+    }
+
+    public static RecruitOrder enqueueRecruit(
+            GameVillage village,
+            UnitType unit,
+            int amount,
+            double worldSpeed,
+            Instant now
+    ) {
+        if (amount <= 0) {
+            throw GameException.badRequest("RECRUIT_INVALID_AMOUNT", "Quantidade inválida.");
+        }
+        int buildingLevel = village.level(unit.building());
+        if (buildingLevel < unit.requiredLevel()) {
+            throw GameException.conflict(
+                    "RECRUIT_REQUIREMENTS",
+                    unit.label() + " requer " + unit.building().label() + " nível " + unit.requiredLevel() + "."
+            );
+        }
+        List<RecruitOrder> queue = ordersIn(village, unit.queue());
+        if (queue.size() >= GameFormulas.MAX_RECRUIT_ORDERS_PER_QUEUE) {
+            throw GameException.conflict("RECRUIT_QUEUE_FULL", "A fila de recrutamento está cheia.");
+        }
+        if (populationUsed(village) + (long) unit.population() * amount > populationCapacity(village)) {
+            throw GameException.conflict("RECRUIT_POPULATION", "População insuficiente. Amplie as Moradias.");
+        }
+        Resources cost = unit.cost().times(amount);
+        if (!canAfford(village, cost)) {
+            throw GameException.conflict("RECRUIT_RESOURCES", "Recursos insuficientes.");
+        }
+
+        long unitMillis = GameFormulas.recruitMillisPerUnit(unit, buildingLevel, worldSpeed);
+        Instant start = queue.stream()
+                .map(RecruitOrder::getFinishesAt)
+                .max(Comparator.naturalOrder())
+                .filter(last -> last.isAfter(now))
+                .orElse(now);
+
+        pay(village, cost);
+
+        RecruitOrder order = RecruitOrder.builder()
+                .village(village)
+                .unit(unit)
+                .queue(unit.queue())
+                .amount(amount)
+                .completed(0)
+                .unitMillis(unitMillis)
+                .startedAt(start)
+                .finishesAt(start.plusMillis(unitMillis * amount))
+                .build();
+        village.getRecruitOrders().add(order);
+        return order;
+    }
+
+    /**
+     * Cancels the units of an order that were not recruited yet, refunding part of their cost.
+     */
+    public static void cancelRecruit(GameVillage village, UUID orderId, Instant now) {
+        RecruitOrder order = village.getRecruitOrders().stream()
+                .filter(candidate -> candidate.getId().equals(orderId))
+                .findFirst()
+                .orElseThrow(() -> GameException.notFound("RECRUIT_ORDER_NOT_FOUND", "Recrutamento não encontrado na fila."));
+
+        village.getRecruitOrders().remove(order);
+        Resources unrecruited = order.getUnit().cost().times(order.remaining());
+        refund(village, new Resources(
+                Math.round(unrecruited.wood() * GameFormulas.CANCEL_REFUND_RATE),
+                Math.round(unrecruited.stone() * GameFormulas.CANCEL_REFUND_RATE),
+                Math.round(unrecruited.iron() * GameFormulas.CANCEL_REFUND_RATE)
+        ));
+
+        Instant cursor = now;
+        for (RecruitOrder pending : ordersIn(village, order.getQueue())) {
+            if (!pending.getStartedAt().isAfter(now)) {
+                cursor = pending.getFinishesAt();
+                continue;
+            }
+            pending.setStartedAt(cursor);
+            pending.setFinishesAt(cursor.plusMillis(pending.getUnitMillis() * pending.getAmount()));
+            cursor = pending.getFinishesAt();
+        }
+    }
+
+    public static List<RecruitOrder> ordersIn(GameVillage village, QueueType queue) {
+        return village.getRecruitOrders().stream()
+                .filter(order -> order.getQueue() == queue)
+                .sorted(Comparator.comparing(RecruitOrder::getStartedAt))
+                .toList();
+    }
+
+    /** How many units the village can currently pay and house. */
+    public static int maxRecruitable(GameVillage village, UnitType unit) {
+        Resources cost = unit.cost();
+        long max = Long.MAX_VALUE;
+        if (cost.wood() > 0) max = Math.min(max, (long) Math.floor(village.getWood()) / cost.wood());
+        if (cost.stone() > 0) max = Math.min(max, (long) Math.floor(village.getStone()) / cost.stone());
+        if (cost.iron() > 0) max = Math.min(max, (long) Math.floor(village.getIron()) / cost.iron());
+        long freePopulation = populationCapacity(village) - populationUsed(village);
+        max = Math.min(max, Math.max(0, freePopulation) / unit.population());
+        return (int) Math.max(0, Math.min(max, Integer.MAX_VALUE));
+    }
+
+    // ------------------------------------------------------------- helpers
+
+    public static boolean canAfford(GameVillage village, Resources cost) {
+        return village.getWood() >= cost.wood()
+                && village.getStone() >= cost.stone()
+                && village.getIron() >= cost.iron();
+    }
+
+    private static boolean exceedsStorage(GameVillage village, Resources cost) {
+        long cap = storageCapacity(village);
+        return cost.wood() > cap || cost.stone() > cap || cost.iron() > cap;
+    }
+
+    private static void pay(GameVillage village, Resources cost) {
+        village.setWood(village.getWood() - cost.wood());
+        village.setStone(village.getStone() - cost.stone());
+        village.setIron(village.getIron() - cost.iron());
+    }
+
+    private static void refund(GameVillage village, Resources amount) {
+        long cap = storageCapacity(village);
+        village.setWood(Math.max(village.getWood(), Math.min(cap, village.getWood() + amount.wood())));
+        village.setStone(Math.max(village.getStone(), Math.min(cap, village.getStone() + amount.stone())));
+        village.setIron(Math.max(village.getIron(), Math.min(cap, village.getIron() + amount.iron())));
+    }
+
+    private static String buildBlockerMessage(String blocker, BuildingType building) {
+        return switch (blocker) {
+            case "MAX_LEVEL" -> building.label() + " já está no nível máximo.";
+            case "QUEUE_FULL" -> "A fila de construção está cheia.";
+            case "REQUIREMENTS" -> "Requisitos de " + building.label() + " não cumpridos.";
+            case "POPULATION" -> "População insuficiente. Amplie as Moradias.";
+            case "STORAGE" -> "O Armazém não comporta o custo. Amplie o Armazém.";
+            default -> "Recursos insuficientes.";
+        };
+    }
+}

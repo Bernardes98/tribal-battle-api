@@ -1,0 +1,206 @@
+package com.tribalbattle.tribal_battle_api.game.dto;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Request and response payloads of the game API.
+ */
+public final class GameDtos {
+
+    private GameDtos() {
+    }
+
+    // ---------------------------------------------------------- requests
+
+    public record JoinWorldRequest(
+            @Size(min = 2, max = 30) String playerName
+    ) {
+    }
+
+    public record BuildRequest(
+            @NotBlank String building
+    ) {
+    }
+
+    public record RecruitRequest(
+            @NotBlank String unit,
+            @NotNull @Min(1) @Max(10_000) Integer amount
+    ) {
+    }
+
+    public record RenameVillageRequest(
+            @NotBlank @Size(min = 2, max = 40) String name
+    ) {
+    }
+
+    // --------------------------------------------------------- responses
+
+    public record ResourceAmounts(long wood, long stone, long iron) {
+    }
+
+    public record ProductionRates(double wood, double stone, double iron) {
+    }
+
+    public record WorldResponse(
+            UUID id,
+            String slug,
+            String name,
+            int size,
+            double speed,
+            double unitSpeed,
+            long playerCount,
+            boolean joined
+    ) {
+    }
+
+    public record VillageSummary(
+            UUID id,
+            String name,
+            int x,
+            int y,
+            int points
+    ) {
+    }
+
+    public record PlayerResponse(
+            UUID id,
+            UUID worldId,
+            String name,
+            int points,
+            List<VillageSummary> villages
+    ) {
+    }
+
+    public record PopulationResponse(int used, int max) {
+    }
+
+    public record NextLevelResponse(
+            int level,
+            ResourceAmounts cost,
+            long buildSeconds,
+            int population
+    ) {
+    }
+
+    public record BuildingResponse(
+            String type,
+            String label,
+            int level,
+            int queuedLevel,
+            int maxLevel,
+            Map<String, Integer> missingRequirements,
+            NextLevelResponse next,
+            String blocker
+    ) {
+    }
+
+    public record BuildOrderResponse(
+            UUID id,
+            String building,
+            String label,
+            int targetLevel,
+            Instant startedAt,
+            Instant finishesAt
+    ) {
+    }
+
+    public record UnitStockResponse(
+            String type,
+            String label,
+            int amount
+    ) {
+    }
+
+    public record RecruitOptionResponse(
+            String type,
+            String label,
+            String queue,
+            String building,
+            int requiredLevel,
+            boolean available,
+            ResourceAmounts cost,
+            int population,
+            long millisPerUnit,
+            int maxRecruitable
+    ) {
+    }
+
+    public record RecruitOrderResponse(
+            UUID id,
+            String unit,
+            String label,
+            String queue,
+            int amount,
+            int completed,
+            long unitMillis,
+            Instant startedAt,
+            Instant finishesAt
+    ) {
+    }
+
+    public record VillageResponse(
+            UUID id,
+            UUID worldId,
+            String name,
+            int x,
+            int y,
+            int points,
+            Instant serverTime,
+            ResourceAmounts resources,
+            ProductionRates production,
+            long storageCapacity,
+            long hiddenCapacity,
+            PopulationResponse population,
+            List<BuildingResponse> buildings,
+            List<BuildOrderResponse> buildQueue,
+            List<UnitStockResponse> units,
+            List<RecruitOptionResponse> recruitOptions,
+            List<RecruitOrderResponse> recruitQueue
+    ) {
+    }
+
+    // ------------------------------------------------------- static data
+
+    public record BuildingDefinition(
+            String type,
+            String label,
+            int maxLevel,
+            int startLevel,
+            Map<String, Integer> requirements
+    ) {
+    }
+
+    public record UnitDefinition(
+            String type,
+            String label,
+            String queue,
+            String building,
+            int requiredLevel,
+            ResourceAmounts cost,
+            int population,
+            int attack,
+            int defense,
+            int defenseCavalry,
+            int carry,
+            int minutesPerField,
+            int baseSeconds
+    ) {
+    }
+
+    public record GameConfigResponse(
+            int maxBuildQueue,
+            int maxRecruitOrdersPerQueue,
+            List<BuildingDefinition> buildings,
+            List<UnitDefinition> units
+    ) {
+    }
+}

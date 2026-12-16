@@ -1,0 +1,172 @@
+databaseChangeLog:
+  - changeSet:
+      id: 014-game-core
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_world
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_world } }
+              - column: { name: slug, type: VARCHAR(50), constraints: { nullable: false, unique: true, uniqueConstraintName: uk_game_world_slug } }
+              - column: { name: name, type: VARCHAR(100), constraints: { nullable: false } }
+              - column: { name: size, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: speed, type: DOUBLE PRECISION, constraints: { nullable: false } }
+              - column: { name: unit_speed, type: DOUBLE PRECISION, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+
+        - createTable:
+            tableName: game_player
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_player } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: user_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: name, type: VARCHAR(50), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            baseTableName: game_player
+            baseColumnNames: world_id
+            referencedTableName: game_world
+            referencedColumnNames: id
+            constraintName: fk_game_player_world
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: game_player
+            baseColumnNames: user_id
+            referencedTableName: app_user
+            referencedColumnNames: id
+            constraintName: fk_game_player_user
+            onDelete: CASCADE
+        - addUniqueConstraint:
+            tableName: game_player
+            columnNames: world_id, user_id
+            constraintName: uk_game_player_world_user
+        - createIndex:
+            tableName: game_player
+            indexName: idx_game_player_user
+            columns:
+              - column: { name: user_id }
+
+        - createTable:
+            tableName: game_village
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_village } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: player_id, type: UUID }
+              - column: { name: name, type: VARCHAR(40), constraints: { nullable: false } }
+              - column: { name: x, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: y, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: wood, type: DOUBLE PRECISION, constraints: { nullable: false } }
+              - column: { name: stone, type: DOUBLE PRECISION, constraints: { nullable: false } }
+              - column: { name: iron, type: DOUBLE PRECISION, constraints: { nullable: false } }
+              - column: { name: resources_updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: version, type: BIGINT, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            baseTableName: game_village
+            baseColumnNames: world_id
+            referencedTableName: game_world
+            referencedColumnNames: id
+            constraintName: fk_game_village_world
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: game_village
+            baseColumnNames: player_id
+            referencedTableName: game_player
+            referencedColumnNames: id
+            constraintName: fk_game_village_player
+            onDelete: SET NULL
+        - addUniqueConstraint:
+            tableName: game_village
+            columnNames: world_id, x, y
+            constraintName: uk_game_village_position
+        - createIndex:
+            tableName: game_village
+            indexName: idx_game_village_player
+            columns:
+              - column: { name: player_id }
+
+        - createTable:
+            tableName: game_village_building
+            columns:
+              - column: { name: village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: building, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: level, type: INTEGER, constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: game_village_building
+            columnNames: village_id, building
+            constraintName: pk_game_village_building
+        - addForeignKeyConstraint:
+            baseTableName: game_village_building
+            baseColumnNames: village_id
+            referencedTableName: game_village
+            referencedColumnNames: id
+            constraintName: fk_game_village_building_village
+            onDelete: CASCADE
+
+        - createTable:
+            tableName: game_village_unit
+            columns:
+              - column: { name: village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: unit, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: amount, type: INTEGER, constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: game_village_unit
+            columnNames: village_id, unit
+            constraintName: pk_game_village_unit
+        - addForeignKeyConstraint:
+            baseTableName: game_village_unit
+            baseColumnNames: village_id
+            referencedTableName: game_village
+            referencedColumnNames: id
+            constraintName: fk_game_village_unit_village
+            onDelete: CASCADE
+
+        - createTable:
+            tableName: game_build_order
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_build_order } }
+              - column: { name: village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: building, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: target_level, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: started_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: finishes_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: cost_wood, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: cost_stone, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: cost_iron, type: BIGINT, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            baseTableName: game_build_order
+            baseColumnNames: village_id
+            referencedTableName: game_village
+            referencedColumnNames: id
+            constraintName: fk_game_build_order_village
+            onDelete: CASCADE
+        - createIndex:
+            tableName: game_build_order
+            indexName: idx_game_build_order_village
+            columns:
+              - column: { name: village_id }
+
+        - createTable:
+            tableName: game_recruit_order
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_recruit_order } }
+              - column: { name: village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: unit, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: queue_type, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: amount, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: completed, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: unit_millis, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: started_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: finishes_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            baseTableName: game_recruit_order
+            baseColumnNames: village_id
+            referencedTableName: game_village
+            referencedColumnNames: id
+            constraintName: fk_game_recruit_order_village
+            onDelete: CASCADE
+        - createIndex:
+            tableName: game_recruit_order
+            indexName: idx_game_recruit_order_village
+            columns:
+              - column: { name: village_id }

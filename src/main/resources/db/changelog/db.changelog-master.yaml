@@ -38,3 +38,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/changes/013-production-hardening.yaml
+
+  - include:
+      file: db/changelog/changes/014-game-core.yaml

@@ -1,0 +1,431 @@
+package com.tribalbattle.tribal_battle_api.game.service;
+
+import com.tribalbattle.tribal_battle_api.auth.entity.AppUser;
+import com.tribalbattle.tribal_battle_api.auth.service.AuthService;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildOrderResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingDefinition;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.GameConfigResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.NextLevelResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.PlayerResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.PopulationResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ProductionRates;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.RecruitOptionResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.RecruitOrderResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ResourceAmounts;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.UnitDefinition;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.UnitStockResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.VillageResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.VillageSummary;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WorldResponse;
+import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
+import com.tribalbattle.tribal_battle_api.game.entity.GameVillage;
+import com.tribalbattle.tribal_battle_api.game.entity.GameWorld;
+import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameWorldRepository;
+import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
+import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
+import com.tribalbattle.tribal_battle_api.game.rules.Resources;
+import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class GameService {
+
+    private static final int PLACEMENT_ATTEMPTS = 200;
+
+    private final AuthService authService;
+    private final GameWorldRepository worldRepository;
+    private final GamePlayerRepository playerRepository;
+    private final GameVillageRepository villageRepository;
+    private final Clock gameClock;
+
+    // ------------------------------------------------------------ static
+
+    public GameConfigResponse config() {
+        List<BuildingDefinition> buildings = Arrays.stream(BuildingType.values())
+                .map(building -> new BuildingDefinition(
+                        building.name(),
+                        building.label(),
+                        building.maxLevel(),
+                        building.startLevel(),
+                        names(building.requirements())
+                ))
+                .toList();
+        List<UnitDefinition> units = Arrays.stream(UnitType.values())
+                .map(unit -> new UnitDefinition(
+                        unit.name(),
+                        unit.label(),
+                        unit.queue().name(),
+                        unit.building().name(),
+                        unit.requiredLevel(),
+                        amounts(unit.cost()),
+                        unit.population(),
+                        unit.attack(),
+                        unit.defense(),
+                        unit.defenseCavalry(),
+                        unit.carry(),
+                        unit.minutesPerField(),
+                        unit.baseSeconds()
+                ))
+                .toList();
+        return new GameConfigResponse(
+                GameFormulas.MAX_BUILD_QUEUE,
+                GameFormulas.MAX_RECRUIT_ORDERS_PER_QUEUE,
+                buildings,
+                units
+        );
+    }
+
+    // ------------------------------------------------------------ worlds
+
+    @Transactional(readOnly = true)
+    public List<WorldResponse> worlds(String authorizationHeader) {
+        AppUser user = requireUser(authorizationHeader);
+        Set<UUID> joined = playerRepository.findAllByUserId(user.getId()).stream()
+                .map(GamePlayer::getWorldId)
+                .collect(Collectors.toSet());
+        return worldRepository.findAllByOrderByCreatedAtAsc().stream()
+                .map(world -> toWorld(world, joined.contains(world.getId())))
+                .toList();
+    }
+
+    @Transactional
+    public PlayerResponse join(String authorizationHeader, UUID worldId, String requestedName) {
+        AppUser user = requireUser(authorizationHeader);
+        GameWorld world = requireWorld(worldId);
+
+        if (playerRepository.findByWorldIdAndUserId(worldId, user.getId()).isPresent()) {
+            throw GameException.conflict("WORLD_ALREADY_JOINED", "Você já joga neste mundo.");
+        }
+
+        String name = requestedName == null || requestedName.isBlank()
+                ? user.getDisplayName()
+                : requestedName.trim();
+        if (playerRepository.existsByWorldIdAndNameIgnoreCase(worldId, name)) {
+            throw GameException.conflict("PLAYER_NAME_TAKEN", "Já existe um jogador com este nome neste mundo.");
+        }
+
+        GamePlayer player = playerRepository.save(GamePlayer.builder()
+                .worldId(worldId)
+                .userId(user.getId())
+                .name(name)
+                .build());
+
+        long existingPlayers = playerRepository.countByWorldId(worldId) - 1;
+        int[] position = findFreePosition(world, existingPlayers);
+
+        GameVillage village = GameVillage.builder()
+                .worldId(worldId)
+                .playerId(player.getId())
+                .name(defaultVillageName(name))
+                .x(position[0])
+                .y(position[1])
+                .build();
+        VillageEngine.initialize(village, gameClock.instant());
+        villageRepository.save(village);
+
+        return toPlayer(player);
+    }
+
+    @Transactional(readOnly = true)
+    public PlayerResponse me(String authorizationHeader, UUID worldId) {
+        AppUser user = requireUser(authorizationHeader);
+        requireWorld(worldId);
+        GamePlayer player = playerRepository.findByWorldIdAndUserId(worldId, user.getId())
+                .orElseThrow(() -> GameException.notFound("WORLD_NOT_JOINED", "Você ainda não entrou neste mundo."));
+        return toPlayer(player);
+    }
+
+    // ---------------------------------------------------------- villages
+
+    @Transactional
+    public VillageResponse village(String authorizationHeader, UUID villageId) {
+        Context context = load(authorizationHeader, villageId);
+        return toVillage(context);
+    }
+
+    @Transactional
+    public VillageResponse rename(String authorizationHeader, UUID villageId, String name) {
+        Context context = load(authorizationHeader, villageId);
+        context.village().setName(name.trim());
+        return save(context);
+    }
+
+    @Transactional
+    public VillageResponse build(String authorizationHeader, UUID villageId, String building) {
+        Context context = load(authorizationHeader, villageId);
+        VillageEngine.enqueueBuild(context.village(), parseBuilding(building), context.world().getSpeed(), context.now());
+        return save(context);
+    }
+
+    @Transactional
+    public VillageResponse cancelBuild(String authorizationHeader, UUID villageId, UUID orderId) {
+        Context context = load(authorizationHeader, villageId);
+        VillageEngine.cancelBuild(context.village(), orderId, context.now());
+        return save(context);
+    }
+
+    @Transactional
+    public VillageResponse recruit(String authorizationHeader, UUID villageId, String unit, int amount) {
+        Context context = load(authorizationHeader, villageId);
+        VillageEngine.enqueueRecruit(context.village(), parseUnit(unit), amount, context.world().getSpeed(), context.now());
+        return save(context);
+    }
+
+    @Transactional
+    public VillageResponse cancelRecruit(String authorizationHeader, UUID villageId, UUID orderId) {
+        Context context = load(authorizationHeader, villageId);
+        VillageEngine.cancelRecruit(context.village(), orderId, context.now());
+        return save(context);
+    }
+
+    // ----------------------------------------------------------- helpers
+
+    private record Context(GameWorld world, GameVillage village, Instant now) {
+    }
+
+    private Context load(String authorizationHeader, UUID villageId) {
+        AppUser user = requireUser(authorizationHeader);
+        GameVillage village = villageRepository.findById(villageId)
+                .orElseThrow(this::villageNotFound);
+        if (village.getPlayerId() == null) {
+            throw villageNotFound();
+        }
+        GamePlayer owner = playerRepository.findById(village.getPlayerId())
+                .orElseThrow(this::villageNotFound);
+        if (!owner.getUserId().equals(user.getId())) {
+            throw villageNotFound();
+        }
+        GameWorld world = requireWorld(village.getWorldId());
+        Instant now = gameClock.instant();
+        VillageEngine.synchronize(village, world.getSpeed(), now);
+        return new Context(world, village, now);
+    }
+
+    private VillageResponse save(Context context) {
+        GameVillage saved = villageRepository.saveAndFlush(context.village());
+        return toVillage(new Context(context.world(), saved, context.now()));
+    }
+
+    private AppUser requireUser(String authorizationHeader) {
+        return authService.requireUser(authService.requireBearerToken(authorizationHeader));
+    }
+
+    private GameWorld requireWorld(UUID worldId) {
+        return worldRepository.findById(worldId)
+                .orElseThrow(() -> GameException.notFound("WORLD_NOT_FOUND", "Mundo não encontrado."));
+    }
+
+    private GameException villageNotFound() {
+        return GameException.notFound("VILLAGE_NOT_FOUND", "Aldeia não encontrada.");
+    }
+
+    private BuildingType parseBuilding(String value) {
+        try {
+            return BuildingType.valueOf(value.trim().toUpperCase());
+        } catch (IllegalArgumentException exception) {
+            throw GameException.badRequest("UNKNOWN_BUILDING", "Edifício desconhecido.");
+        }
+    }
+
+    private UnitType parseUnit(String value) {
+        try {
+            return UnitType.valueOf(value.trim().toUpperCase());
+        } catch (IllegalArgumentException exception) {
+            throw GameException.badRequest("UNKNOWN_UNIT", "Unidade desconhecida.");
+        }
+    }
+
+    /**
+     * New players settle on a ring around the map center that widens as the world fills up.
+     */
+    private int[] findFreePosition(GameWorld world, long existingPlayers) {
+        int center = world.getSize() / 2;
+        double baseRadius = 6 + 2.5 * Math.sqrt(existingPlayers);
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt++) {
+            double radius = baseRadius + random.nextDouble(0, 4) + attempt / 20.0;
+            double angle = random.nextDouble(0, Math.PI * 2);
+            int x = clamp(center + (int) Math.round(Math.cos(angle) * radius), world.getSize());
+            int y = clamp(center + (int) Math.round(Math.sin(angle) * radius), world.getSize());
+            if (!villageRepository.existsByWorldIdAndXAndY(world.getId(), x, y)) {
+                return new int[]{x, y};
+            }
+        }
+        throw GameException.conflict("WORLD_FULL", "Não há espaço livre no mapa.");
+    }
+
+    private static int clamp(int value, int size) {
+        return Math.max(0, Math.min(size - 1, value));
+    }
+
+    private static String defaultVillageName(String playerName) {
+        String name = "Aldeia de " + playerName;
+        return name.length() > 40 ? name.substring(0, 40) : name;
+    }
+
+    private WorldResponse toWorld(GameWorld world, boolean joined) {
+        return new WorldResponse(
+                world.getId(),
+                world.getSlug(),
+                world.getName(),
+                world.getSize(),
+                world.getSpeed(),
+                world.getUnitSpeed(),
+                playerRepository.countByWorldId(world.getId()),
+                joined
+        );
+    }
+
+    private PlayerResponse toPlayer(GamePlayer player) {
+        List<VillageSummary> villages = villageRepository.findAllByPlayerIdOrderByCreatedAtAsc(player.getId()).stream()
+                .map(village -> new VillageSummary(
+                        village.getId(),
+                        village.getName(),
+                        village.getX(),
+                        village.getY(),
+                        VillageEngine.points(village)
+                ))
+                .toList();
+        int points = villages.stream().mapToInt(VillageSummary::points).sum();
+        return new PlayerResponse(player.getId(), player.getWorldId(), player.getName(), points, villages);
+    }
+
+    private VillageResponse toVillage(Context context) {
+        GameVillage village = context.village();
+        double speed = context.world().getSpeed();
+
+        List<BuildingResponse> buildings = Arrays.stream(BuildingType.values())
+                .map(building -> {
+                    int queued = VillageEngine.queuedLevel(village, building);
+                    int nextLevel = queued + 1;
+                    NextLevelResponse next = nextLevel > building.maxLevel()
+                            ? null
+                            : new NextLevelResponse(
+                                    nextLevel,
+                                    amounts(building.costFor(nextLevel)),
+                                    GameFormulas.buildSeconds(
+                                            building,
+                                            nextLevel,
+                                            VillageEngine.queuedLevel(village, BuildingType.HALL),
+                                            speed
+                                    ),
+                                    building.populationAt(nextLevel) - building.populationAt(queued)
+                            );
+                    return new BuildingResponse(
+                            building.name(),
+                            building.label(),
+                            village.level(building),
+                            queued,
+                            building.maxLevel(),
+                            names(VillageEngine.missingRequirements(village, building)),
+                            next,
+                            VillageEngine.upgradeBlocker(village, building)
+                    );
+                })
+                .toList();
+
+        List<BuildOrderResponse> buildQueue = village.getBuildOrders().stream()
+                .sorted((a, b) -> a.getFinishesAt().compareTo(b.getFinishesAt()))
+                .map(order -> new BuildOrderResponse(
+                        order.getId(),
+                        order.getBuilding().name(),
+                        order.getBuilding().label(),
+                        order.getTargetLevel(),
+                        order.getStartedAt(),
+                        order.getFinishesAt()
+                ))
+                .toList();
+
+        List<UnitStockResponse> units = Arrays.stream(UnitType.values())
+                .map(unit -> new UnitStockResponse(unit.name(), unit.label(), village.unitCount(unit)))
+                .toList();
+
+        List<RecruitOptionResponse> options = Arrays.stream(UnitType.values())
+                .map(unit -> {
+                    int level = village.level(unit.building());
+                    boolean available = level >= unit.requiredLevel();
+                    return new RecruitOptionResponse(
+                            unit.name(),
+                            unit.label(),
+                            unit.queue().name(),
+                            unit.building().name(),
+                            unit.requiredLevel(),
+                            available,
+                            amounts(unit.cost()),
+                            unit.population(),
+                            GameFormulas.recruitMillisPerUnit(unit, Math.max(1, level), speed),
+                            available ? VillageEngine.maxRecruitable(village, unit) : 0
+                    );
+                })
+                .toList();
+
+        List<RecruitOrderResponse> recruitQueue = village.getRecruitOrders().stream()
+                .sorted((a, b) -> a.getStartedAt().compareTo(b.getStartedAt()))
+                .map(order -> new RecruitOrderResponse(
+                        order.getId(),
+                        order.getUnit().name(),
+                        order.getUnit().label(),
+                        order.getQueue().name(),
+                        order.getAmount(),
+                        order.getCompleted(),
+                        order.getUnitMillis(),
+                        order.getStartedAt(),
+                        order.getFinishesAt()
+                ))
+                .toList();
+
+        return new VillageResponse(
+                village.getId(),
+                village.getWorldId(),
+                village.getName(),
+                village.getX(),
+                village.getY(),
+                VillageEngine.points(village),
+                context.now(),
+                amounts(VillageEngine.stock(village)),
+                new ProductionRates(
+                        VillageEngine.productionPerHour(village, BuildingType.LUMBER_CAMP, speed),
+                        VillageEngine.productionPerHour(village, BuildingType.QUARRY, speed),
+                        VillageEngine.productionPerHour(village, BuildingType.IRON_MINE, speed)
+                ),
+                VillageEngine.storageCapacity(village),
+                GameFormulas.hiddenCapacity(village.level(BuildingType.HIDEOUT)),
+                new PopulationResponse(
+                        VillageEngine.populationUsed(village),
+                        VillageEngine.populationCapacity(village)
+                ),
+                buildings,
+                buildQueue,
+                units,
+                options,
+                recruitQueue
+        );
+    }
+
+    private static ResourceAmounts amounts(Resources resources) {
+        return new ResourceAmounts(resources.wood(), resources.stone(), resources.iron());
+    }
+
+    private static Map<String, Integer> names(Map<BuildingType, Integer> requirements) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        requirements.forEach((building, level) -> result.put(building.name(), level));
+        return result;
+    }
+}
