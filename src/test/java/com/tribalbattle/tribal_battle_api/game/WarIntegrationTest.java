@@ -65,11 +65,15 @@ class WarIntegrationTest {
         JsonNode map = json(perform(get("/api/v1/game/worlds/" + attacker.worldId() + "/map")
                 .param("x", self.getX().toString()).param("y", self.getY().toString()).param("radius", "10"), attacker)
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        // The nearest barbarian village, so the round trip fits in the wait below.
         String barbarianId = null;
+        double nearest = Double.MAX_VALUE;
         boolean ownSeen = false;
         for (JsonNode village : map.get("villages")) {
-            if (village.get("owner").asText().equals("BARBARIAN") && barbarianId == null) {
+            double distance = Math.hypot(village.get("x").asInt() - self.getX(), village.get("y").asInt() - self.getY());
+            if (village.get("owner").asText().equals("BARBARIAN") && distance < nearest) {
                 barbarianId = village.get("id").asText();
+                nearest = distance;
             }
             ownSeen |= village.get("id").asText().equals(attacker.villageId());
         }
@@ -120,6 +124,7 @@ class WarIntegrationTest {
 
     @Test
     void supportDefendsAndCanBeSentHome() throws Exception {
+        // Villages settle at random angles on a ring that widens with every player, so waits are generous.
         Player helper = newPlayer("helper");
         Player friend = newPlayer("friend");
         Player enemy = newPlayer("enemy");
@@ -130,7 +135,7 @@ class WarIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"targetVillageId\":\"" + friend.villageId() + "\",\"type\":\"SUPPORT\",\"units\":{\"SWORDSMAN\":100}}"), helper)
                 .andExpect(status().isCreated());
-        clock.advance(Duration.ofHours(12));
+        clock.advance(Duration.ofHours(48));
 
         perform(get("/api/v1/game/villages/" + friend.villageId() + "/movements"), friend)
                 .andExpect(status().isOk())
@@ -147,7 +152,7 @@ class WarIntegrationTest {
                 .andExpect(jsonPath("$.commands[0].type").value("ATTACK"))
                 .andExpect(jsonPath("$.commands[0].units").doesNotExist());
 
-        clock.advance(Duration.ofHours(12));
+        clock.advance(Duration.ofHours(48));
 
         JsonNode enemyReports = json(perform(get("/api/v1/game/worlds/" + enemy.worldId() + "/reports"), enemy)
                 .andReturn().getResponse().getContentAsString());
@@ -167,7 +172,7 @@ class WarIntegrationTest {
                 .andExpect(jsonPath("$.supportsAway.length()").value(0))
                 .andExpect(jsonPath("$.commands[0].type").value("RETURN"));
 
-        clock.advance(Duration.ofHours(12));
+        clock.advance(Duration.ofHours(48));
         GameVillage home = villageRepository.findById(UUID.fromString(helper.villageId())).orElseThrow();
         perform(get("/api/v1/game/villages/" + helper.villageId()), helper).andExpect(status().isOk());
         home = villageRepository.findById(home.getId()).orElseThrow();

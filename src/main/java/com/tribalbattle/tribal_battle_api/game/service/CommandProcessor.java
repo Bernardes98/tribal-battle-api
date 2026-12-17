@@ -27,6 +27,7 @@ import com.tribalbattle.tribal_battle_api.game.rules.CombatResolver;
 import com.tribalbattle.tribal_battle_api.game.rules.CommandType;
 import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
+import com.tribalbattle.tribal_battle_api.game.rules.WorldEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -66,6 +67,7 @@ public class CommandProcessor {
     private final GameReportRepository reportRepository;
     private final GameTransportRepository transportRepository;
     private final ObjectMapper objectMapper;
+    private final FeatRecorder featRecorder;
     private final TransactionTemplate transactionTemplate;
     private final ReentrantLock lock = new ReentrantLock();
 
@@ -82,8 +84,10 @@ public class CommandProcessor {
             GameReportRepository reportRepository,
             GameTransportRepository transportRepository,
             ObjectMapper objectMapper,
+            FeatRecorder featRecorder,
             PlatformTransactionManager transactionManager
     ) {
+        this.featRecorder = featRecorder;
         this.commandRepository = commandRepository;
         this.supportRepository = supportRepository;
         this.villageRepository = villageRepository;
@@ -271,9 +275,10 @@ public class CommandProcessor {
         }
 
         // Loot
-        long capacity = survivors.entrySet().stream()
+        long baseCapacity = survivors.entrySet().stream()
                 .mapToLong(entry -> (long) entry.getKey().carry() * entry.getValue())
                 .sum();
+        long capacity = (long) Math.floor(baseCapacity * WorldEvent.factor(WorldEvent.LOOT_MOON, world.getCreatedAt(), at));
         long[] loot = {0, 0, 0};
         if (outcome.battle() && outcome.attackerWon() && capacity > 0) {
             loot = plunder(target, capacity);
@@ -326,6 +331,13 @@ public class CommandProcessor {
 
         villageRepository.save(target);
         villageRepository.save(origin);
+
+        // Feats for the weekly rankings and the medals
+        featRecorder.record(command.getWorldId(), origin.getPlayerId(), at,
+                outcome.battle() ? population(defenderLost) : 0, 0, loot[0] + loot[1] + loot[2], conquered ? 1 : 0);
+        if (outcome.battle()) {
+            featRecorder.record(command.getWorldId(), defenderBefore.playerId(), at, 0, population(attackerLost), 0, 0);
+        }
 
         // Reports
         VillageRef attackerRef = ref(origin);

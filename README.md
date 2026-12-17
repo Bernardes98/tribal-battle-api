@@ -203,3 +203,26 @@ Endpoints novos (prefixo `/api/v1/game`): `GET /villages/{id}/market`,
 `POST /villages/{id}/market/offers/{offerId}/accept`, `GET /worlds/{id}/unread`,
 `GET|POST /worlds/{id}/messages`, `GET|DELETE /messages/{id}`, `POST /messages/{id}/replies`,
 `GET|POST /tribes/{id}/forum`, `GET|DELETE /forum/{id}`, `POST /forum/{id}/posts`.
+
+## 11. Eventos e conquistas
+
+- **Feitos:** cada batalha soma, na semana em que aconteceu (segunda a domingo, UTC), os pontos
+  de atacante (população inimiga derrotada atacando), de defensor (população atacante derrotada
+  nas suas aldeias), o saque e as conquistas. Tabela `game_player_feat`.
+- **Ranking de feitos:** atacante, defensor, saqueador e conquistador, por jogador e por tribo
+  (membros atuais), da semana ou de todo o mundo. Mostra os 20 primeiros e a posição do jogador.
+- **Medalhas:** 12 medalhas definidas em `Achievement` (primeiro saque, senhor da guerra,
+  muralha viva, conquistador, império, mestre de obras...). São conferidas quando o jogador
+  consulta o progresso; as novas ficam marcadas até serem vistas.
+- **Missões de início:** 11 missões em `Quest` (evoluir Serraria, Pedreira e Mina, construir o
+  Quartel, recrutar lanceiros, primeiro saque, entrar numa tribo...). Concluída, a recompensa é
+  resgatada uma vez, na aldeia escolhida, até a capacidade do armazém.
+- **Eventos do mundo:** calendário fixo contado da criação do mundo, em ciclos de 48 h: 24 h de
+  evento e 24 h de pausa, revezando **Lua de Saque** (+50% de saque), **Festa dos Pedreiros**
+  (construções 25% mais rápidas) e **Tambores de Guerra** (recrutamento 25% mais rápido). O efeito
+  vale no momento da ordem (construção, recrutamento) ou da batalha (saque). A produção não muda.
+
+Endpoints novos (prefixo `/api/v1/game`): `GET /worlds/{id}/events`, `GET /worlds/{id}/progress`,
+`GET /worlds/{id}/achievements`, `POST /worlds/{id}/achievements/seen`,
+`GET /players/{id}/medals`, `GET /worlds/{id}/quests`,
+`POST /villages/{id}/quests/{code}/claim`, `GET /worlds/{id}/rankings/feats?period=WEEK|ALL`.

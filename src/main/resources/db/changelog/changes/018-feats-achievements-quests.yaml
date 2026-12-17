@@ -1,0 +1,41 @@
+databaseChangeLog:
+  - changeSet:
+      id: 018-feats-achievements-quests
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_player_feat
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_player_feat } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: week_start, type: DATE, constraints: { nullable: false } }
+              - column: { name: attack, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: defense, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: loot, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: conquests, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_player_feat, baseColumnNames: world_id, referencedTableName: game_world, referencedColumnNames: id, constraintName: fk_game_player_feat_world, onDelete: CASCADE }
+        - addForeignKeyConstraint: { baseTableName: game_player_feat, baseColumnNames: player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_player_feat_player, onDelete: CASCADE }
+        - addUniqueConstraint: { tableName: game_player_feat, columnNames: "player_id, week_start", constraintName: uk_game_player_feat_week }
+        - createIndex: { tableName: game_player_feat, indexName: idx_game_player_feat_world_week, columns: [ { column: { name: world_id } }, { column: { name: week_start } } ] }
+
+        - createTable:
+            tableName: game_player_achievement
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_player_achievement } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: code, type: VARCHAR(40), constraints: { nullable: false } }
+              - column: { name: unlocked_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: seen, type: BOOLEAN, defaultValueBoolean: false, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_player_achievement, baseColumnNames: player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_player_achievement_player, onDelete: CASCADE }
+        - addUniqueConstraint: { tableName: game_player_achievement, columnNames: "player_id, code", constraintName: uk_game_player_achievement }
+
+        - createTable:
+            tableName: game_player_quest
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_player_quest } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: code, type: VARCHAR(40), constraints: { nullable: false } }
+              - column: { name: claimed_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_player_quest, baseColumnNames: player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_player_quest_player, onDelete: CASCADE }
+        - addUniqueConstraint: { tableName: game_player_quest, columnNames: "player_id, code", constraintName: uk_game_player_quest }

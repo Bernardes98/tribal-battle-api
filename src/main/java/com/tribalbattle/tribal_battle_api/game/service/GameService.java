@@ -27,6 +27,7 @@ import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.Resources;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
+import com.tribalbattle.tribal_battle_api.game.rules.WorldEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -184,7 +185,7 @@ public class GameService {
     @Transactional
     public VillageResponse build(String authorizationHeader, UUID villageId, String building) {
         Context context = load(authorizationHeader, villageId);
-        VillageEngine.enqueueBuild(context.village(), parseBuilding(building), context.world().getSpeed(), context.now());
+        VillageEngine.enqueueBuild(context.village(), parseBuilding(building), buildSpeed(context.world(), context.now()), context.now());
         return save(context);
     }
 
@@ -198,7 +199,7 @@ public class GameService {
     @Transactional
     public VillageResponse recruit(String authorizationHeader, UUID villageId, String unit, int amount) {
         Context context = load(authorizationHeader, villageId);
-        VillageEngine.enqueueRecruit(context.village(), parseUnit(unit), amount, context.world().getSpeed(), context.now());
+        VillageEngine.enqueueRecruit(context.village(), parseUnit(unit), amount, recruitSpeed(context.world(), context.now()), context.now());
         return save(context);
     }
 
@@ -212,6 +213,16 @@ public class GameService {
     // ----------------------------------------------------------- helpers
 
     private record Context(GameWorld world, GameVillage village, Instant now) {
+    }
+
+    /** World speed for construction, boosted during the masons' festival. */
+    private static double buildSpeed(GameWorld world, Instant now) {
+        return world.getSpeed() * WorldEvent.factor(WorldEvent.MASONS_FESTIVAL, world.getCreatedAt(), now);
+    }
+
+    /** World speed for recruitment, boosted while the war drums beat. */
+    private static double recruitSpeed(GameWorld world, Instant now) {
+        return world.getSpeed() * WorldEvent.factor(WorldEvent.WAR_DRUMS, world.getCreatedAt(), now);
     }
 
     private Context load(String authorizationHeader, UUID villageId) {
@@ -342,7 +353,8 @@ public class GameService {
 
     private VillageResponse toVillage(Context context) {
         GameVillage village = context.village();
-        double speed = context.world().getSpeed();
+        double speed = buildSpeed(context.world(), context.now());
+        double recruitSpeed = recruitSpeed(context.world(), context.now());
 
         List<BuildingResponse> buildings = Arrays.stream(BuildingType.values())
                 .map(building -> {
@@ -403,7 +415,7 @@ public class GameService {
                             available,
                             amounts(unit.cost()),
                             unit.population(),
-                            GameFormulas.recruitMillisPerUnit(unit, Math.max(1, level), speed),
+                            GameFormulas.recruitMillisPerUnit(unit, Math.max(1, level), recruitSpeed),
                             available ? VillageEngine.maxRecruitable(village, unit) : 0
                     );
                 })
@@ -434,9 +446,9 @@ public class GameService {
                 context.now(),
                 amounts(VillageEngine.stock(village)),
                 new ProductionRates(
-                        VillageEngine.productionPerHour(village, BuildingType.LUMBER_CAMP, speed),
-                        VillageEngine.productionPerHour(village, BuildingType.QUARRY, speed),
-                        VillageEngine.productionPerHour(village, BuildingType.IRON_MINE, speed)
+                        VillageEngine.productionPerHour(village, BuildingType.LUMBER_CAMP, context.world().getSpeed()),
+                        VillageEngine.productionPerHour(village, BuildingType.QUARRY, context.world().getSpeed()),
+                        VillageEngine.productionPerHour(village, BuildingType.IRON_MINE, context.world().getSpeed())
                 ),
                 VillageEngine.storageCapacity(village),
                 GameFormulas.hiddenCapacity(village.level(BuildingType.HIDEOUT)),
