@@ -439,3 +439,31 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   - `week`: os 7 baús.
 - `POST /villages/{id}/daily/claim` abre o baú de hoje e devolve o mesmo estado. Abrir duas vezes no
   mesmo dia dá `DAILY_ALREADY_CLAIMED`.
+
+## 25. Marcadores no mapa
+
+- **Cores.** Cada jogador pode dar uma cor a outro jogador ou a uma tribo inteira.
+  - No mapa, a aldeia marcada troca a cor do telhado e ganha uma bandeirinha nessa cor.
+  - Se o jogador e a tribo dele estão marcados, vale a cor do jogador.
+  - As cores vêm de uma paleta fixa de 10 (`colors` na resposta). Cada jogador pode ter até 100 marcas.
+- **Compartilhar com a tribo.** Uma marca com `shared: true` aparece para todos os membros da sua
+  tribo, com o nome de quem marcou.
+  - Se o membro também marcou o mesmo alvo, vale a marca dele.
+  - Quem está fora da tribo não vê nada.
+- **Favoritas.** Até 50 aldeias favoritas por jogador, cada uma com uma nota opcional de até 80
+  letras. Podem ser bárbaras.
+- Migração `027-map-markers` cria `game_map_mark` e `game_map_favorite`. Quando o jogador sai do
+  mundo, as duas somem junto. A favorita também some quando a aldeia deixa de existir.
+- Endpoints em `/api/v1/game/worlds/{worldId}/markers`. Todos devolvem o estado completo:
+  - `GET`: as suas marcas, as que a tribo compartilhou e as favoritas.
+  - `PUT /marks` com `{ targetType: PLAYER|TRIBE, targetId, color, shared }`: cria a marca ou troca
+    a cor.
+  - `DELETE /marks/{targetType}/{targetId}`: apaga uma marca sua.
+  - `PUT /favorites/{villageId}` com `{ note }`: favorita a aldeia ou troca a nota.
+  - `DELETE /favorites/{villageId}`: tira a aldeia das favoritas.
+- Erros:
+  - `MARK_BAD_COLOR`: cor fora da paleta.
+  - `MARK_BAD_TARGET`: tipo de alvo inválido.
+  - `MARK_SELF`: tentou marcar a si mesmo.
+  - `MARK_TARGET_NOT_FOUND`: o alvo não existe neste mundo.
+  - `MARK_LIMIT` e `FAVORITE_LIMIT`: passou do limite.

@@ -69,3 +69,5 @@ databaseChangeLog:
       file: db/changelog/changes/025-tutorial.yaml
   - include:
       file: db/changelog/changes/026-daily-reward.yaml
+  - include:
+      file: db/changelog/changes/027-map-markers.yaml
