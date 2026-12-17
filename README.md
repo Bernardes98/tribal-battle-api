@@ -335,3 +335,15 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   da aldeia (`game_village_wounded`, migração 023). Conquistar a aldeia perde os feridos.
 - A aldeia (`GET /villages/{id}`) traz `hospital` (nível, leitos, ocupados e grupos com `healsAt`), e
   o relatório de batalha traz `attackerWounded` e `defenderWounded`.
+
+## 18. Assistente de saque
+
+- Cada jogador guarda dois **modelos de tropas** (A e B), sem Herói nem Emissário:
+  `PUT /villages/{id}/farm/templates/{A|B}` com o mapa de unidades.
+- `GET /villages/{id}/farm` lista as **50 aldeias bárbaras mais próximas** (até 20 campos), com a
+  distância, ataques a caminho, o tempo de viagem de cada modelo e o resultado do **último ataque**:
+  `CLEAN` (vitória sem perdas), `LOSSES` (vitória com perdas) ou `DEFEAT`, mais o saque e a capacidade.
+- `POST /villages/{id}/farm/send` (`targetVillageId`, `slot`) envia o modelo como um ataque comum.
+  Erros: `FARM_TEMPLATE_EMPTY`, `FARM_NOT_BARBARIAN`, `FARM_UNIT_NOT_ALLOWED` e os do envio normal.
+- O resultado vem de `game_farm_result` (migração 024), gravado a cada ataque a uma aldeia bárbara,
+  sem precisar ler os relatórios.

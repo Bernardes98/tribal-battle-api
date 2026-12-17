@@ -369,7 +369,7 @@ public class WarService {
         return CombatResolver.distance(a.getX(), a.getY(), b.getX(), b.getY());
     }
 
-    private static Map<UnitType, Integer> parseUnits(Map<String, Integer> raw) {
+    static Map<UnitType, Integer> parseUnits(Map<String, Integer> raw) {
         Map<UnitType, Integer> units = new EnumMap<>(UnitType.class);
         if (raw == null) {
             return units;

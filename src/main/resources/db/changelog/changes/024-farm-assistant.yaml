@@ -1,0 +1,67 @@
+databaseChangeLog:
+  - changeSet:
+      id: 024-farm-assistant
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_farm_template
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_farm_template } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: slot, type: VARCHAR(1), constraints: { nullable: false } }
+        - addUniqueConstraint:
+            constraintName: uq_game_farm_template_slot
+            tableName: game_farm_template
+            columnNames: player_id, slot
+        - addForeignKeyConstraint:
+            constraintName: fk_game_farm_template_player
+            baseTableName: game_farm_template
+            baseColumnNames: player_id
+            referencedTableName: game_player
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createTable:
+            tableName: game_farm_template_unit
+            columns:
+              - column: { name: template_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: unit, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: amount, type: INTEGER, constraints: { nullable: false } }
+        - addPrimaryKey:
+            constraintName: pk_game_farm_template_unit
+            tableName: game_farm_template_unit
+            columnNames: template_id, unit
+        - addForeignKeyConstraint:
+            constraintName: fk_game_farm_template_unit_template
+            baseTableName: game_farm_template_unit
+            baseColumnNames: template_id
+            referencedTableName: game_farm_template
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createTable:
+            tableName: game_farm_result
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_farm_result } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: target_village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: attacked_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: outcome, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: loot, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: capacity, type: BIGINT, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            constraintName: uq_game_farm_result_target
+            tableName: game_farm_result
+            columnNames: player_id, target_village_id
+        - addForeignKeyConstraint:
+            constraintName: fk_game_farm_result_player
+            baseTableName: game_farm_result
+            baseColumnNames: player_id
+            referencedTableName: game_player
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            constraintName: fk_game_farm_result_village
+            baseTableName: game_farm_result
+            baseColumnNames: target_village_id
+            referencedTableName: game_village
+            referencedColumnNames: id
+            onDelete: CASCADE

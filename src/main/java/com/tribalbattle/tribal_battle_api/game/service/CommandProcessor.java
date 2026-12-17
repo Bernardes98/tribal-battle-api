@@ -11,6 +11,8 @@ import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.VillageRef;
 import com.tribalbattle.tribal_battle_api.game.entity.GameCommand;
 import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
 import com.tribalbattle.tribal_battle_api.game.entity.GamePlayerItem;
+import com.tribalbattle.tribal_battle_api.game.entity.FarmResult;
+import com.tribalbattle.tribal_battle_api.game.repository.FarmResultRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerItemRepository;
 import com.tribalbattle.tribal_battle_api.game.rules.HeroItem;
 import com.tribalbattle.tribal_battle_api.game.rules.NightAndMorale;
@@ -74,6 +76,7 @@ public class CommandProcessor {
     private final ObjectMapper objectMapper;
     private final FeatRecorder featRecorder;
     private final GamePlayerItemRepository itemRepository;
+    private final FarmResultRepository farmResultRepository;
     private final TransactionTemplate transactionTemplate;
     private final ReentrantLock lock = new ReentrantLock();
 
@@ -92,8 +95,10 @@ public class CommandProcessor {
             ObjectMapper objectMapper,
             FeatRecorder featRecorder,
             GamePlayerItemRepository itemRepository,
+            FarmResultRepository farmResultRepository,
             PlatformTransactionManager transactionManager
     ) {
+        this.farmResultRepository = farmResultRepository;
         this.featRecorder = featRecorder;
         this.itemRepository = itemRepository;
         this.commandRepository = commandRepository;
@@ -436,6 +441,10 @@ public class CommandProcessor {
                             names(attackerWounded),
                             attackerSawDefenders ? names(defenderWounded) : Map.of()));
         }
+        if (barbarianTarget && !scoutOnly && !conquered && origin.getPlayerId() != null) {
+            recordFarm(origin.getPlayerId(), target.getId(), at, outcome.attackerWon(), !attackerLost.isEmpty(),
+                    loot[0] + loot[1] + loot[2], capacity);
+        }
         UUID defenderPlayer = defenderBefore.playerId();
         if (defenderPlayer != null && (!scoutOnly || outcome.scoutsLost() > 0)) {
             String kind = conquered ? "VILLAGE_LOST" : outcome.attackerWon() && !scoutOnly ? "DEFENSE_LOST" : "DEFENSE_WON";
@@ -567,6 +576,17 @@ public class CommandProcessor {
     }
 
     // ------------------------------------------------------------- helpers
+
+    /** Remembers the last attack on a barbarian village for the farm assistant. */
+    private void recordFarm(UUID playerId, UUID targetId, Instant at, boolean won, boolean losses, long loot, long capacity) {
+        FarmResult result = farmResultRepository.findByPlayerIdAndTargetVillageId(playerId, targetId)
+                .orElseGet(() -> FarmResult.builder().playerId(playerId).targetVillageId(targetId).build());
+        result.setAttackedAt(at);
+        result.setOutcome(!won ? FarmResult.DEFEAT : losses ? FarmResult.LOSSES : FarmResult.CLEAN);
+        result.setLoot(loot);
+        result.setCapacity(capacity);
+        farmResultRepository.save(result);
+    }
 
     private void report(UUID worldId, UUID playerId, String kind, String title, Instant at, Object body) {
         reportRepository.save(GameReport.builder()
