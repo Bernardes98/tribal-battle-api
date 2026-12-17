@@ -323,3 +323,15 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   recrutar, atacar, comerciar, pesquisar, cunhar moedas e entrar no mundo respondem
   `WORLD_ENDED` (409). Cancelar ordens e ler continuam liberados. A lista de mundos traz
   `endedAt` e `winnerTribeTag`.
+
+## 17. Hospital e feridos
+
+- Novo edifício **Casa de Cura** (`HOSPITAL`, requer Salão do Clã 5 e Quartel 1): **150 leitos por
+  nível**. Os leitos ocupados contam na população.
+- Depois de cada batalha, **20%** das tropas perdidas de cada lado vão para a Casa de Cura da aldeia
+  de origem, enquanto houver leitos livres. Herói e Emissário nunca voltam feridos. Apoio ferido vai
+  para a Casa de Cura da aldeia que mandou o apoio.
+- Os feridos se curam em **3 horas**, divididas pela velocidade do mundo, e voltam sozinhos às tropas
+  da aldeia (`game_village_wounded`, migração 023). Conquistar a aldeia perde os feridos.
+- A aldeia (`GET /villages/{id}`) traz `hospital` (nível, leitos, ocupados e grupos com `healsAt`), e
+  o relatório de batalha traz `attackerWounded` e `defenderWounded`.

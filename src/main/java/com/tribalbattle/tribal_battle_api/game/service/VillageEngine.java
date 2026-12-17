@@ -4,6 +4,7 @@ import com.tribalbattle.tribal_battle_api.game.entity.BuildOrder;
 import com.tribalbattle.tribal_battle_api.game.entity.GameVillage;
 import com.tribalbattle.tribal_battle_api.game.entity.RecruitOrder;
 import com.tribalbattle.tribal_battle_api.game.entity.ResearchOrder;
+import com.tribalbattle.tribal_battle_api.game.entity.WoundedGroup;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.QueueType;
@@ -84,6 +85,14 @@ public final class VillageEngine {
 
         accrue(village, worldSpeed, now);
         refreshPoints(village);
+
+        // Healed units leave the Healing House and stand in the village again.
+        for (WoundedGroup group : new ArrayList<>(village.getWounded())) {
+            if (!group.getHealsAt().isAfter(now)) {
+                village.getUnits().merge(group.getUnit(), group.getAmount(), Integer::sum);
+                village.getWounded().remove(group);
+            }
+        }
 
         for (RecruitOrder order : new ArrayList<>(village.getRecruitOrders())) {
             long elapsed = Duration.between(order.getStartedAt(), now).toMillis();
@@ -227,7 +236,52 @@ public final class VillageEngine {
         for (RecruitOrder order : village.getRecruitOrders()) {
             used += order.getUnit().population() * order.remaining();
         }
+        used += bedsUsed(village);
         return used + (village.getAwayPopulation() == null ? 0 : village.getAwayPopulation());
+    }
+
+    // ------------------------------------------------------------ healing house
+
+    /** Population of the wounded lying in the Healing House. */
+    public static int bedsUsed(GameVillage village) {
+        return village.getWounded().stream().mapToInt(group -> group.getUnit().population() * group.getAmount()).sum();
+    }
+
+    public static int beds(GameVillage village) {
+        return GameFormulas.hospitalBeds(village.level(BuildingType.HOSPITAL));
+    }
+
+    /**
+     * Takes in part of the units this village lost in a battle: {@link GameFormulas#WOUNDED_SHARE} of each
+     * type, as long as there are free beds. Heroes and emissaries never come back. Returns who was taken in.
+     */
+    public static Map<UnitType, Integer> admitWounded(GameVillage village, Map<UnitType, Integer> lost, Instant at, double worldSpeed) {
+        Map<UnitType, Integer> admitted = new java.util.EnumMap<>(UnitType.class);
+        int free = beds(village) - bedsUsed(village);
+        if (free <= 0) {
+            return admitted;
+        }
+        Instant healsAt = at.plusMillis(Math.round(GameFormulas.HEAL_TIME.toMillis() / worldSpeed));
+        for (Map.Entry<UnitType, Integer> entry : lost.entrySet()) {
+            UnitType unit = entry.getKey();
+            if (unit == UnitType.HERO || unit == UnitType.EMISSARY) {
+                continue;
+            }
+            int amount = Math.min((int) Math.floor(entry.getValue() * GameFormulas.WOUNDED_SHARE), free / unit.population());
+            if (amount <= 0) {
+                continue;
+            }
+            free -= amount * unit.population();
+            admitted.put(unit, amount);
+            village.getWounded().add(WoundedGroup.builder()
+                    .village(village)
+                    .unit(unit)
+                    .amount(amount)
+                    .woundedAt(at)
+                    .healsAt(healsAt)
+                    .build());
+        }
+        return admitted;
     }
 
     /** Level the building will have once its queued orders finish. */

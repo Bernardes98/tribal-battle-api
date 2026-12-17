@@ -281,6 +281,9 @@ public class CommandProcessor {
         Map<UnitType, Integer> attackerLost = CombatResolver.losses(attackers, outcome.attackerLossRatio(), outcome.scoutsLost());
         origin.setAwayPopulation(origin.getAwayPopulation() - population(attackerLost));
         Map<UnitType, Integer> survivors = subtract(attackers, attackerLost);
+        // Part of the fallen reach their own Healing House wounded.
+        Map<UnitType, Integer> attackerWounded = VillageEngine.admitWounded(origin, attackerLost, at, world.getSpeed());
+        Map<UnitType, Integer> defenderWounded = new EnumMap<>(UnitType.class);
 
         // Defender losses, group by group
         Map<UnitType, Integer> defenderLost = new EnumMap<>(UnitType.class);
@@ -288,6 +291,7 @@ public class CommandProcessor {
             Map<UnitType, Integer> homeLost = CombatResolver.defenderLosses(target.getUnits(), outcome.defenderLossRatio());
             target.setUnits(subtract(target.getUnits(), homeLost));
             homeLost.forEach((unit, amount) -> defenderLost.merge(unit, amount, Integer::sum));
+            defenderWounded.putAll(VillageEngine.admitWounded(target, homeLost, at, world.getSpeed()));
 
             for (GameSupport support : supports) {
                 Map<UnitType, Integer> lost = CombatResolver.defenderLosses(support.getUnits(), outcome.defenderLossRatio());
@@ -298,6 +302,7 @@ public class CommandProcessor {
                 Map<UnitType, Integer> left = subtract(support.getUnits(), lost);
                 GameVillage supportOrigin = villageRepository.findById(support.getOriginVillageId()).orElseThrow();
                 supportOrigin.setAwayPopulation(supportOrigin.getAwayPopulation() - population(lost));
+                VillageEngine.admitWounded(supportOrigin, lost, at, world.getSpeed());
                 if (left.isEmpty()) {
                     supportRepository.delete(support);
                 } else {
@@ -427,7 +432,9 @@ public class CommandProcessor {
                             attackerItem == null ? null : attackerItem.name(),
                             attackerSawDefenders ? itemNames(defenderItems) : List.of(),
                             itemFound == null ? null : itemFound.name(),
-                            morale, night));
+                            morale, night,
+                            names(attackerWounded),
+                            attackerSawDefenders ? names(defenderWounded) : Map.of()));
         }
         UUID defenderPlayer = defenderBefore.playerId();
         if (defenderPlayer != null && (!scoutOnly || outcome.scoutsLost() > 0)) {
@@ -443,7 +450,9 @@ public class CommandProcessor {
                             attackerLost.isEmpty() && outcome.attackerWon() || attackerItem == null ? null : attackerItem.name(),
                             itemNames(defenderItems),
                             null,
-                            morale, night));
+                            morale, night,
+                            attackerLost.isEmpty() && outcome.attackerWon() ? Map.of() : names(attackerWounded),
+                            names(defenderWounded)));
         }
     }
 
@@ -489,6 +498,7 @@ public class CommandProcessor {
         target.setPlayerId(origin.getPlayerId());
         target.getBuildOrders().clear();
         target.getRecruitOrders().clear();
+        target.getWounded().clear();
         if (target.getName().equals("Aldeia bárbara")) {
             target.setName("Aldeia conquistada");
         }

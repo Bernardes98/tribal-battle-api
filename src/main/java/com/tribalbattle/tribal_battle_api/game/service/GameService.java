@@ -5,6 +5,8 @@ import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildOrderResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingDefinition;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.GameConfigResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.HospitalResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WoundedResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.NextLevelResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.PlayerResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.PopulationResponse;
@@ -516,7 +518,15 @@ public class GameService {
                 buildQueue,
                 units,
                 options,
-                recruitQueue
+                recruitQueue,
+                new HospitalResponse(
+                        village.level(BuildingType.HOSPITAL),
+                        VillageEngine.beds(village),
+                        VillageEngine.bedsUsed(village),
+                        village.getWounded().stream()
+                                .map(group -> new WoundedResponse(group.getUnit().name(), group.getUnit().label(),
+                                        group.getAmount(), group.getHealsAt()))
+                                .toList())
         );
     }
 

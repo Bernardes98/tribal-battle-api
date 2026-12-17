@@ -25,6 +25,7 @@ public enum BuildingType {
     PALISADE(    "Paliçada",         20, 0,     50, 100,   20, 1.26,  90, 1.20,  5, 1.17),
     MARKET(      "Mercado",          25, 0,    100, 100,  100, 1.26, 120, 1.19, 20, 1.17),
     SHRINE(      "Santuário",         1, 0,    800,  700,  600, 1.0, 1800, 1.0, 10, 1.0),
+    HOSPITAL(    "Casa de Cura",     10, 0,    300,  400,  200, 1.3, 1200, 1.2, 8, 1.15),
     COURT(       "Paço Real",         1, 0,  15000, 18000, 16000, 1.0, 5400, 1.0, 80, 1.0);
 
     private final String label;
@@ -88,6 +89,7 @@ public enum BuildingType {
             case PALISADE -> Map.of(BARRACKS, 1);
             case FORGE -> Map.of(HALL, 5, BARRACKS, 1);
             case SHRINE -> Map.of(HALL, 3);
+            case HOSPITAL -> Map.of(HALL, 5, BARRACKS, 1);
             case MARKET -> Map.of(HALL, 3, WAREHOUSE, 2);
             case HIDEOUT -> Map.of(HALL, 2);
             case COURT -> Map.of(HALL, 15, BARRACKS, 10, MARKET, 5);
@@ -136,7 +138,7 @@ public enum BuildingType {
             case COURT -> 500;
             case SHRINE -> 40;
             case BARRACKS, STABLE, WORKSHOP -> 8;
-            case MARKET, PALISADE, FORGE -> 6;
+            case MARKET, PALISADE, FORGE, HOSPITAL -> 6;
             case HIDEOUT -> 3;
             default -> 5;
         };

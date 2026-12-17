@@ -61,3 +61,5 @@ databaseChangeLog:
       file: db/changelog/changes/021-beginner-protection.yaml
   - include:
       file: db/changelog/changes/022-world-end.yaml
+  - include:
+      file: db/changelog/changes/023-healing-house.yaml

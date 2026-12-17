@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 023-healing-house
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_village_wounded
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_village_wounded } }
+              - column: { name: village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: unit, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: amount, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: wounded_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: heals_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_village_wounded_village
+            baseTableName: game_village_wounded
+            baseColumnNames: village_id
+            referencedTableName: game_village
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            indexName: idx_game_village_wounded_village
+            tableName: game_village_wounded
+            columns:
+              - column: { name: village_id }

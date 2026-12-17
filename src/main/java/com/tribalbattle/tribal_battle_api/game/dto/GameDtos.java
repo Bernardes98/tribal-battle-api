@@ -183,8 +183,16 @@ public final class GameDtos {
             List<BuildOrderResponse> buildQueue,
             List<UnitStockResponse> units,
             List<RecruitOptionResponse> recruitOptions,
-            List<RecruitOrderResponse> recruitQueue
+            List<RecruitOrderResponse> recruitQueue,
+            HospitalResponse hospital
     ) {
+    }
+
+    /** Healing House: beds (in population) and the wounded resting there. */
+    public record HospitalResponse(int level, int beds, int used, List<WoundedResponse> wounded) {
+    }
+
+    public record WoundedResponse(String unit, String label, int amount, Instant healsAt) {
     }
 
     public record MapVillage(

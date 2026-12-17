@@ -54,7 +54,11 @@ public final class ReportPayloads {
             /** Multiplier on the attack, 1 when the defender is not much smaller. */
             double morale,
             /** The attack arrived at night and the defense was doubled. */
-            boolean night
+            boolean night,
+            /** Fallen attackers taken in by the attacker's Healing House. */
+            java.util.Map<String, Integer> attackerWounded,
+            /** Fallen home defenders taken in by the defender's Healing House. */
+            java.util.Map<String, Integer> defenderWounded
     ) {
     }
 

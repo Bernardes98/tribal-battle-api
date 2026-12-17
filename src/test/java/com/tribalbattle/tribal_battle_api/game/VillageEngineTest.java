@@ -191,4 +191,29 @@ class VillageEngineTest {
         assertThat(village.getWood()).isCloseTo(woodAfterPay + base * hours + base * 1.1 * hours,
                 org.assertj.core.data.Offset.offset(0.01));
     }
+
+    @Test
+    void healingHouseTakesInAFifthOfTheFallenUpToItsBedsAndHealsThem() {
+        java.util.Map<UnitType, Integer> lost = new java.util.EnumMap<>(UnitType.class);
+        lost.put(UnitType.LANCER, 104);
+        lost.put(UnitType.HERO, 1);
+        assertThat(VillageEngine.admitWounded(village, lost, T0, SPEED)).isEmpty();
+
+        village.getBuildings().put(BuildingType.HOSPITAL, 1);
+        int before = VillageEngine.populationUsed(village);
+        assertThat(VillageEngine.admitWounded(village, lost, T0, SPEED)).containsExactly(java.util.Map.entry(UnitType.LANCER, 20));
+        assertThat(VillageEngine.bedsUsed(village)).isEqualTo(20);
+        assertThat(VillageEngine.populationUsed(village)).isEqualTo(before + 20);
+
+        // 150 beds: only 130 more lancers fit.
+        lost.put(UnitType.LANCER, 1000);
+        assertThat(VillageEngine.admitWounded(village, lost, T0, SPEED)).containsExactly(java.util.Map.entry(UnitType.LANCER, 130));
+        assertThat(VillageEngine.admitWounded(village, lost, T0, SPEED)).isEmpty();
+
+        VillageEngine.synchronize(village, SPEED, T0.plus(GameFormulas.HEAL_TIME).minusSeconds(1));
+        assertThat(village.unitCount(UnitType.LANCER)).isZero();
+        VillageEngine.synchronize(village, SPEED, T0.plus(GameFormulas.HEAL_TIME));
+        assertThat(village.unitCount(UnitType.LANCER)).isEqualTo(150);
+        assertThat(village.getWounded()).isEmpty();
+    }
 }

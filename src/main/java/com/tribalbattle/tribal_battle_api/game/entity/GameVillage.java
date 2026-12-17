@@ -149,6 +149,11 @@ public class GameVillage {
     @OrderBy("finishesAt ASC")
     private List<RecruitOrder> recruitOrders = new ArrayList<>();
 
+    @Builder.Default
+    @OneToMany(mappedBy = "village", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("healsAt ASC")
+    private List<WoundedGroup> wounded = new ArrayList<>();
+
     @PrePersist
     public void prePersist() {
         if (createdAt == null) {

@@ -15,6 +15,17 @@ public final class GameFormulas {
     public static final double MAX_LOYALTY = 100;
     public static final double LOYALTY_REGEN_PER_HOUR = 1;
     public static final double LOYALTY_AFTER_CONQUEST = 25;
+
+    /** Share of the units lost in battle that reach the Healing House wounded. */
+    public static final double WOUNDED_SHARE = 0.2;
+    /** Beds per level of the Healing House, counted in population. */
+    public static final int BEDS_PER_LEVEL = 150;
+    /** Time to heal at world speed 1. */
+    public static final java.time.Duration HEAL_TIME = java.time.Duration.ofHours(3);
+
+    public static int hospitalBeds(int level) {
+        return Math.max(0, level) * BEDS_PER_LEVEL;
+    }
     public static final int EMISSARY_MIN_DROP = 20;
     public static final int EMISSARY_MAX_DROP = 35;
     /** Emissaries refuse to travel further than this many fields. */
