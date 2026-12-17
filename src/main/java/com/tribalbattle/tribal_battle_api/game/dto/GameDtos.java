@@ -341,4 +341,21 @@ public final class GameDtos {
 
     public record TutorialStepRequest(int step) {
     }
+
+    /** One chest of the daily reward week. */
+    public record DailyDayResponse(int day, ResourceAmounts resources, int coins) {
+    }
+
+    /**
+     * Daily reward state: {@code day} is today's chest (1..7), {@code available} whether it is
+     * still closed, {@code claimedDays} how many chests of this week were already opened.
+     */
+    public record DailyRewardResponse(
+            int day,
+            boolean available,
+            int claimedDays,
+            java.time.Instant nextResetAt,
+            List<DailyDayResponse> week
+    ) {
+    }
 }

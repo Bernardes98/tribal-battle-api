@@ -411,3 +411,31 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
 - `POST /villages/{id}/tutorial/skip` encerra o tutorial sem o presente.
 - Os passos, de 0 a 9: boas-vindas, recursos, Fazenda, abrir a Serraria, evoluí-la, fila, abrir o
   mapa, voltar à aldeia, missões e presente.
+
+## 24. Recompensa diária
+
+- Um baú por dia, por jogador e por mundo. O dia vira à meia-noite de Brasília.
+- Dias seguidos formam uma semana de baús que vão melhorando. O valor é igual para madeira, argila
+  e ferro:
+
+  | Dia | Recursos (cada) | Extra |
+  |-----|-----------------|-------|
+  | 1 | 300 | |
+  | 2 | 500 | |
+  | 3 | 700 | |
+  | 4 | 900 | |
+  | 5 | 1.200 | |
+  | 6 | 1.500 | |
+  | 7 | 2.000 | 1 moeda de ouro |
+
+- Depois do 7º, a semana recomeça no dia 1. Ficar um dia sem abrir também volta ao dia 1.
+- Os recursos vão para a aldeia escolhida, até o limite do Armazém. A moeda vai para a mesma aldeia.
+- Migração `026-daily-reward` cria `game_player.daily_streak` e `game_player.daily_claimed_on`.
+- `GET /worlds/{id}/daily` devolve:
+  - `day`: o baú de hoje (1 a 7);
+  - `available`: se ainda dá para abrir hoje;
+  - `claimedDays`: quantos baús desta semana já foram abertos;
+  - `nextResetAt`: quando começa o próximo dia;
+  - `week`: os 7 baús.
+- `POST /villages/{id}/daily/claim` abre o baú de hoje e devolve o mesmo estado. Abrir duas vezes no
+  mesmo dia dá `DAILY_ALREADY_CLAIMED`.

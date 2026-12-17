@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: 026-daily-reward
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_player
+            columns:
+              - column:
+                  name: daily_streak
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints: { nullable: false }
+              - column:
+                  name: daily_claimed_on
+                  type: DATE

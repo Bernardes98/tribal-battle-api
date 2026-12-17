@@ -55,6 +55,15 @@ public class GamePlayer {
     @Column(name = "tutorial_step", nullable = false)
     private int tutorialStep = 0;
 
+    /** Day of the week (1..7) of the last daily chest opened; 0 before the first. */
+    @Builder.Default
+    @Column(name = "daily_streak", nullable = false)
+    private int dailyStreak = 0;
+
+    /** World day the last daily chest was opened, or null. */
+    @Column(name = "daily_claimed_on")
+    private java.time.LocalDate dailyClaimedOn;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
