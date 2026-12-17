@@ -104,6 +104,11 @@ class HeroIntegrationTest {
                 .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND_YET"));
 
         String barbarianId = nearestBarbarian(player, self);
+        // Other tests may have left troops there: the hero must win this one.
+        GameVillage barbarian = villageRepository.findById(UUID.fromString(barbarianId)).orElseThrow();
+        barbarian.getUnits().clear();
+        barbarian.getBuildings().put(BuildingType.PALISADE, 0);
+        villageRepository.save(barbarian);
         perform(post("/api/v1/game/villages/" + player.villageId() + "/commands")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"targetVillageId\":\"" + barbarianId + "\",\"type\":\"ATTACK\",\"units\":{\"RAIDER\":100,\"HERO\":1}}"), player)

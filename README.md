@@ -467,3 +467,33 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   - `MARK_SELF`: tentou marcar a si mesmo.
   - `MARK_TARGET_NOT_FOUND`: o alvo não existe neste mundo.
   - `MARK_LIMIT` e `FAVORITE_LIMIT`: passou do limite.
+
+## 26. Simulador de batalha
+
+- Usa as mesmas contas das batalhas de verdade (`CombatResolver`). Nada é gravado e nenhuma tropa
+  sai da aldeia.
+- Cada simulação roda três vezes: com o pior azar (−15%), sem sorte nem azar e com a melhor sorte
+  (+15%). Cada resultado traz:
+  - vencedor e força de ataque × defesa;
+  - perdas e sobreviventes dos dois lados, mais a população perdida;
+  - a Paliçada durante e depois da batalha;
+  - a carga que os sobreviventes levam;
+  - os batedores perdidos.
+- `POST /api/v1/game/simulate` recebe:
+  - `attackers` e `defenders`, no formato `{ "RAIDER": 100 }`;
+  - `wall`, de 0 a 20;
+  - `attackResearch` e `defenseResearch`, de 0 a 5 (Lâminas e Escudos da Forja);
+  - `morale`, de 30 a 100 (%);
+  - `night`, que dobra a defesa;
+  - `attackerItem` e `defenderItem`, que só contam se o herói estiver naquele lado.
+- `GET /api/v1/game/villages/{id}/simulate/prefill?target={villageId}` devolve um ponto de partida:
+  - as suas tropas em casa, o nível de Lâminas e o item do herói, se ele estiver em casa;
+  - a moral e a noite de agora;
+  - os defensores e a Paliçada do seu último relatório sobre o alvo. Vale relatório de espionagem ou
+    de ataque, e conta os defensores que sobraram.
+  - `intelAt` diz quando foi esse relatório. Sem relatório, os defensores vêm vazios.
+- Erros:
+  - `SIM_NO_ATTACKERS`: nenhuma tropa no ataque.
+  - `SIM_BAD_UNIT`: tropa desconhecida.
+  - `SIM_BAD_AMOUNT`: quantidade inválida.
+  - `SIM_BAD_ITEM`: item desconhecido.
