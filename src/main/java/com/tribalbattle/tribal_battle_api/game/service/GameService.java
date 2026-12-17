@@ -34,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import com.tribalbattle.tribal_battle_api.game.rules.NightAndMorale;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -91,7 +92,13 @@ public class GameService {
                 GameFormulas.MAX_BUILD_QUEUE,
                 GameFormulas.MAX_RECRUIT_ORDERS_PER_QUEUE,
                 buildings,
-                units
+                units,
+                new com.tribalbattle.tribal_battle_api.game.dto.GameDtos.NightRules(
+                        NightAndMorale.ZONE.getId(),
+                        NightAndMorale.NIGHT_START_HOUR,
+                        NightAndMorale.NIGHT_END_HOUR,
+                        NightAndMorale.NIGHT_DEFENSE,
+                        NightAndMorale.MIN_MORALE)
         );
     }
 

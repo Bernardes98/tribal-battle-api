@@ -13,6 +13,7 @@ import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
 import com.tribalbattle.tribal_battle_api.game.entity.GamePlayerItem;
 import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerItemRepository;
 import com.tribalbattle.tribal_battle_api.game.rules.HeroItem;
+import com.tribalbattle.tribal_battle_api.game.rules.NightAndMorale;
 import com.tribalbattle.tribal_battle_api.game.entity.GameReport;
 import com.tribalbattle.tribal_battle_api.game.entity.GameSupport;
 import com.tribalbattle.tribal_battle_api.game.entity.GameTransport;
@@ -265,9 +266,16 @@ public class CommandProcessor {
         });
         double ramFactor = attackerItem != null && attackerItem.unit() == UnitType.RAM ? attackerItem.siege() : 1;
         double trebuchetFactor = attackerItem != null && attackerItem.unit() == UnitType.TREBUCHET ? attackerItem.siege() : 1;
+        boolean barbarianTarget = target.getPlayerId() == null;
+        double morale = origin.getPlayerId() == null ? 1 : NightAndMorale.morale(
+                villageRepository.totalPoints(origin.getPlayerId()),
+                barbarianTarget ? 0 : villageRepository.totalPoints(target.getPlayerId()),
+                barbarianTarget);
+        double nightFactor = NightAndMorale.nightFactor(at, barbarianTarget);
         CombatResolver.Outcome outcome = CombatResolver.resolve(attackers, defenders, wallBefore, luckValue,
                 new CombatResolver.Modifiers(VillageEngine.attackBonus(origin), VillageEngine.defenseBonus(target),
-                        unitAttack, unitDefense, ramFactor));
+                        unitAttack, unitDefense, ramFactor, morale, nightFactor));
+        boolean night = nightFactor > 1;
 
         // Attacker losses
         Map<UnitType, Integer> attackerLost = CombatResolver.losses(attackers, outcome.attackerLossRatio(), outcome.scoutsLost());
@@ -418,7 +426,8 @@ public class CommandProcessor {
                             loyaltyBefore, loyaltyAfter, conquered,
                             attackerItem == null ? null : attackerItem.name(),
                             attackerSawDefenders ? itemNames(defenderItems) : List.of(),
-                            itemFound == null ? null : itemFound.name()));
+                            itemFound == null ? null : itemFound.name(),
+                            morale, night));
         }
         UUID defenderPlayer = defenderBefore.playerId();
         if (defenderPlayer != null && (!scoutOnly || outcome.scoutsLost() > 0)) {
@@ -433,7 +442,8 @@ public class CommandProcessor {
                             loyaltyBefore, loyaltyAfter, conquered,
                             attackerLost.isEmpty() && outcome.attackerWon() || attackerItem == null ? null : attackerItem.name(),
                             itemNames(defenderItems),
-                            null));
+                            null,
+                            morale, night));
         }
     }
 

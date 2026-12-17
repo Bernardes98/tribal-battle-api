@@ -50,7 +50,11 @@ public final class ReportPayloads {
             /** Items carried by heroes among the defenders. */
             java.util.List<String> defenderItems,
             /** Item the attacking hero found in this battle, or null. */
-            String itemFound
+            String itemFound,
+            /** Multiplier on the attack, 1 when the defender is not much smaller. */
+            double morale,
+            /** The attack arrived at night and the defense was doubled. */
+            boolean night
     ) {
     }
 

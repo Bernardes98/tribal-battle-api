@@ -111,6 +111,8 @@ A aplicação aceita:
 - `DB_PASSWORD`
 - `PORT`
 - `FRONTEND_ORIGIN`
+- `GAME_CLOCK_OFFSET`: adianta o relógio do jogo para testes locais (ex.: `PT14H` para jogar no
+  período noturno durante o dia). Deixe vazio em produção.
 
 Sem variáveis definidas, usa os valores locais do `compose.yaml`.
 
@@ -278,3 +280,19 @@ Sistema simples, de um Herói por jogador, sem níveis nem habilidades:
 
 Endpoints novos (prefixo `/api/v1/game`): `GET /worlds/{id}/hero` e
 `POST /worlds/{id}/hero/equip` (`{"item": "ASH_SPEAR"}`, ou `null` para guardar o item).
+
+## 14. Noite e moral
+
+Duas regras simples que protegem quem defende (`NightAndMorale`):
+
+- **Período noturno:** das 0h às 8h, horário de Brasília, a defesa das aldeias de jogadores vale
+  **2×** (tropas, Paliçada e defesa base). Vale a hora em que o ataque **chega**. Aldeias bárbaras
+  não têm bônus noturno.
+- **Moral:** atacar um jogador bem menor enfraquece o ataque:
+  `moral = mín(100%, 30% + 3 × pontos do defensor / pontos do atacante)`. Fica em 100% enquanto o
+  defensor tiver ao menos cerca de 1/4 dos pontos do atacante, e nunca cai abaixo de 30%. Contra
+  bárbaras a moral é sempre 100%. Usa os pontos de todas as aldeias dos dois jogadores no momento da
+  chegada.
+- A prévia do ataque (`POST /villages/{id}/commands/preview`) traz `morale` e `nightArrival`; o
+  relatório de batalha traz `morale` e `night`; `GET /config` traz `night` (fuso, horas, fator de
+  defesa e moral mínima).

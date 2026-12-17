@@ -236,7 +236,15 @@ public final class GameDtos {
     ) {
     }
 
-    public record TravelPreviewResponse(double distance, long travelMillis, String slowestUnit) {
+    public record TravelPreviewResponse(
+            double distance,
+            long travelMillis,
+            String slowestUnit,
+            /** Attack multiplier from morale against this target (1 for barbarians). */
+            double morale,
+            /** The troops would arrive during the night bonus of a player's village. */
+            boolean nightArrival
+    ) {
     }
 
     public record ReportSummary(UUID id, String kind, String title, Instant eventAt, boolean read) {
@@ -280,7 +288,12 @@ public final class GameDtos {
             int maxBuildQueue,
             int maxRecruitOrdersPerQueue,
             List<BuildingDefinition> buildings,
-            List<UnitDefinition> units
+            List<UnitDefinition> units,
+            NightRules night
     ) {
+    }
+
+    /** Night bonus and morale, the same in every world. Hours are in {@code zone}. */
+    public record NightRules(String zone, int startHour, int endHour, double defenseFactor, double minMorale) {
     }
 }

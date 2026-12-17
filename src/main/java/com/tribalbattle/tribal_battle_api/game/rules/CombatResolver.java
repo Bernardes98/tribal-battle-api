@@ -76,15 +76,24 @@ public final class CombatResolver {
      * @param unitAttack   extra attack per unit type (hero items on the attacking side)
      * @param unitDefense  extra defense per unit type (hero items among the defenders)
      * @param ramFactor    multiplier on the strength of the rams
+     * @param morale       multiplier on the attack, in [0.3, 1] (see {@link NightAndMorale})
+     * @param nightFactor  multiplier on the whole defense, 2 at night on players' villages
      */
     public record Modifiers(
             double attackBonus,
             double defenseBonus,
             Map<UnitType, Double> unitAttack,
             Map<UnitType, Double> unitDefense,
-            double ramFactor
+            double ramFactor,
+            double morale,
+            double nightFactor
     ) {
         public static final Modifiers NONE = new Modifiers(0, 0, Map.of(), Map.of(), 1);
+
+        public Modifiers(double attackBonus, double defenseBonus, Map<UnitType, Double> unitAttack,
+                         Map<UnitType, Double> unitDefense, double ramFactor) {
+            this(attackBonus, defenseBonus, unitAttack, unitDefense, ramFactor, 1, 1);
+        }
     }
 
     public static Outcome resolve(
@@ -135,8 +144,8 @@ public final class CombatResolver {
         }
         troopDefense *= 1 + defenseBonus;
         double defensePower = (BASE_VILLAGE_DEFENSE + WALL_FLAT_DEFENSE * wallDuring + troopDefense)
-                * (1 + WALL_BONUS_PER_LEVEL * wallDuring);
-        double attackPower = totalAttack * (1 + attackBonus) * (1 + luck);
+                * (1 + WALL_BONUS_PER_LEVEL * wallDuring) * modifiers.nightFactor();
+        double attackPower = totalAttack * (1 + attackBonus) * (1 + luck) * modifiers.morale();
 
         boolean attackerWon = attackPower > defensePower;
         double attackerLossRatio;

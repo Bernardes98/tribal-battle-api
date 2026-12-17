@@ -26,6 +26,7 @@ import com.tribalbattle.tribal_battle_api.game.repository.GameSupportRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import com.tribalbattle.tribal_battle_api.game.rules.CombatResolver;
+import com.tribalbattle.tribal_battle_api.game.rules.NightAndMorale;
 import com.tribalbattle.tribal_battle_api.game.rules.CommandType;
 import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
@@ -120,12 +121,18 @@ public class WarService {
         UnitType slowest = parsed.keySet().stream()
                 .max((a, b) -> Integer.compare(a.minutesPerField(), b.minutesPerField()))
                 .orElseThrow();
-        return new TravelPreviewResponse(
-                distance,
-                Math.round(CombatResolver.travelMillis(parsed, distance, context.world().getUnitSpeed())
-                        * VillageEngine.travelFactor(context.village())),
-                slowest.name()
-        );
+        long travelMillis = Math.round(CombatResolver.travelMillis(parsed, distance, context.world().getUnitSpeed())
+                * VillageEngine.travelFactor(context.village()));
+        boolean barbarianTarget = target.getPlayerId() == null;
+        // The origin was just brought up to date in memory; a read-only request does not store it.
+        long ownPoints = villageRepository.totalPointsExcept(context.player().getId(), context.village().getId())
+                + context.village().getPoints();
+        double morale = NightAndMorale.morale(
+                ownPoints,
+                barbarianTarget ? 0 : villageRepository.totalPoints(target.getPlayerId()),
+                barbarianTarget);
+        boolean nightArrival = NightAndMorale.nightFactor(context.now().plusMillis(travelMillis), barbarianTarget) > 1;
+        return new TravelPreviewResponse(distance, travelMillis, slowest.name(), morale, nightArrival);
     }
 
     @Transactional

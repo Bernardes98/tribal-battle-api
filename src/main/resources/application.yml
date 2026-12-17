@@ -55,6 +55,9 @@ app:
     version-retention: ${CLOUD_VERSION_RETENTION:10}
   mail:
     from: ${MAIL_FROM:no-reply@localhost}
+  game:
+    # Moves game time forward for local testing (e.g. PT14H to play at night). Keep zero in production.
+    clock-offset: ${GAME_CLOCK_OFFSET:PT0S}
   http:
     max-request-bytes: ${MAX_REQUEST_BYTES:12582912}
     trust-forwarded-for: ${TRUST_FORWARDED_FOR:false}

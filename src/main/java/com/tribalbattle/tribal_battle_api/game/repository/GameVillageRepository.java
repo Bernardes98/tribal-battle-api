@@ -62,4 +62,13 @@ public interface GameVillageRepository extends JpaRepository<GameVillage, UUID> 
             Integer minY,
             Integer maxY
     );
+
+    /** Total points of a player, used for morale. */
+    @Query("select coalesce(sum(v.points), 0) from GameVillage v where v.playerId = :playerId")
+    long totalPoints(@org.springframework.data.repository.query.Param("playerId") UUID playerId);
+
+    /** Total points of a player's other villages, as stored. */
+    @Query("select coalesce(sum(v.points), 0) from GameVillage v where v.playerId = :playerId and v.id <> :villageId")
+    long totalPointsExcept(@org.springframework.data.repository.query.Param("playerId") UUID playerId,
+                           @org.springframework.data.repository.query.Param("villageId") UUID villageId);
 }
