@@ -30,6 +30,24 @@ public interface GameVillageRepository extends JpaRepository<GameVillage, UUID> 
 
     long countByPlayerId(UUID playerId);
 
+    /** Emissaries of a player marching (attacks and returns). */
+    @Query(value = """
+            select coalesce(sum(u.amount), 0) from game_command_unit u
+            join game_command c on c.id = u.command_id
+            join game_village v on v.id = c.origin_village_id
+            where v.player_id = :playerId and u.unit = 'EMISSARY'
+            """, nativeQuery = true)
+    long emissariesMarching(@Param("playerId") UUID playerId);
+
+    /** Emissaries of a player stationed as support in other villages. */
+    @Query(value = """
+            select coalesce(sum(u.amount), 0) from game_support_unit u
+            join game_support s on s.id = u.support_id
+            join game_village v on v.id = s.origin_village_id
+            where v.player_id = :playerId and u.unit = 'EMISSARY'
+            """, nativeQuery = true)
+    long emissariesSupporting(@Param("playerId") UUID playerId);
+
     /** Villages created before points were stored (every real village has at least the hall's points). */
     List<GameVillage> findTop100ByPoints(Integer points);
 

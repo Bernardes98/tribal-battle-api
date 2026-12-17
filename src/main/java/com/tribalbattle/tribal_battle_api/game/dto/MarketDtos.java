@@ -22,7 +22,9 @@ public final class MarketDtos {
             @NotNull UUID targetVillageId,
             @Min(0) long wood,
             @Min(0) long stone,
-            @Min(0) long iron
+            @Min(0) long iron,
+            /** Gold coins; only to the sender's own villages. */
+            @Min(0) Integer coins
     ) {
     }
 
@@ -43,6 +45,7 @@ public final class MarketDtos {
             long wood,
             long stone,
             long iron,
+            int coins,
             int merchants,
             boolean trade,
             Instant sentAt,
@@ -74,6 +77,8 @@ public final class MarketDtos {
             double minRatio,
             double maxRatio,
             int maxOffers,
+            int coins,
+            int merchantsPerCoin,
             List<TransportResponse> transports,
             List<OfferResponse> myOffers
     ) {

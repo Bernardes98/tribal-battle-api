@@ -214,7 +214,7 @@ Endpoints novos (prefixo `/api/v1/game`): `GET /villages/{id}/market`,
 - **Medalhas:** 12 medalhas definidas em `Achievement` (primeiro saque, senhor da guerra,
   muralha viva, conquistador, império, mestre de obras...). São conferidas quando o jogador
   consulta o progresso; as novas ficam marcadas até serem vistas.
-- **Missões de início:** 11 missões em `Quest` (evoluir Serraria, Pedreira e Mina, construir o
+- **Missões de início:** 12 missões em `Quest` (evoluir Serraria, Pedreira e Mina, construir o
   Quartel, recrutar lanceiros, primeiro saque, entrar numa tribo...). Concluída, a recompensa é
   resgatada uma vez, na aldeia escolhida, até a capacidade do armazém.
 - **Eventos do mundo:** calendário fixo contado da criação do mundo, em ciclos de 48 h: 24 h de
@@ -226,3 +226,30 @@ Endpoints novos (prefixo `/api/v1/game`): `GET /worlds/{id}/events`, `GET /world
 `GET /worlds/{id}/achievements`, `POST /worlds/{id}/achievements/seen`,
 `GET /players/{id}/medals`, `GET /worlds/{id}/quests`,
 `POST /villages/{id}/quests/{code}/claim`, `GET /worlds/{id}/rankings/feats?period=WEEK|ALL`.
+
+## 12. Pesquisa e moedas
+
+- **Forja** (novo edifício, requer Salão do Clã 5 e Quartel 1): toda tropa além do Lanceiro (e do
+  Emissário) precisa ser pesquisada antes de recrutar. Cada pesquisa pede um nível mínimo da Forja
+  (Espadachim, Saqueador e Batedor no 1; Arqueiro no 3; Cavaleiro e Aríete no 5; Trabuco no 10;
+  Guardião Montado no 12). Aldeias que já tinham essas tropas recebem a pesquisa pela migração 019.
+- **Melhorias de combate:** *Lâminas Temperadas* (+5% de ataque das tropas que partem da aldeia,
+  por nível) e *Escudos Reforçados* (+5% de defesa de todas as tropas que defendem a aldeia), 5
+  níveis cada, aplicados em `CombatResolver`.
+- **Pesquisas da aldeia** (no Salão do Clã): árvore com *Rotação de Culturas* (+10% de produção) →
+  *Celeiros Selados* (+15% de armazém) e *Estradas de Pedra* (marcha 8% mais rápida) → *Guilda dos
+  Mestres* (obras 6% mais rápidas). 3 níveis cada, com custo e tempo crescentes.
+- A Forja e o Salão pesquisam ao mesmo tempo, uma pesquisa por vez em cada. Cancelar devolve todo
+  o custo. Pesquisas são permanentes e valem só para a aldeia (tabelas `game_village_research` e
+  `game_research_order`); terminam no momento certo da simulação, como as construções.
+- **Moedas de ouro:** o Paço Real cunha moedas (12.000 madeira, 14.000 pedra e 11.000 ferro cada).
+  O Emissário custa 8.000/9.000/7.000 e mais moedas: `1 + emissários que você tem (vivos, em
+  treino, marchando ou apoiando) + aldeias além da primeira`. Cancelar o treino devolve as moedas
+  das unidades não formadas.
+- **Moedas no mercado:** mercadores levam moedas entre as aldeias do mesmo jogador (cada moeda
+  ocupa um mercador), para juntar o ouro na aldeia que vai formar os Emissários.
+
+Endpoints novos (prefixo `/api/v1/game`): `GET|POST /villages/{id}/research`,
+`DELETE /villages/{id}/research/{orderId}`, `GET /villages/{id}/court`,
+`POST /villages/{id}/court/mint`. `POST /villages/{id}/market/transports` aceita `coins`; a aldeia
+traz `coins` e as opções de recrutamento trazem `researched` e `coinCost`.

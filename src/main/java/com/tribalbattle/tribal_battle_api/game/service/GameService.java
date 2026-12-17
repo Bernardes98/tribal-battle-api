@@ -20,6 +20,7 @@ import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WorldResponse;
 import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
 import com.tribalbattle.tribal_battle_api.game.entity.GameVillage;
 import com.tribalbattle.tribal_battle_api.game.entity.GameWorld;
+import com.tribalbattle.tribal_battle_api.game.entity.RecruitOrder;
 import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameWorldRepository;
@@ -54,6 +55,7 @@ public class GameService {
     private final GameWorldRepository worldRepository;
     private final GamePlayerRepository playerRepository;
     private final GameVillageRepository villageRepository;
+    private final EmissaryPricing emissaryPricing;
     private final Clock gameClock;
 
     // ------------------------------------------------------------ static
@@ -199,7 +201,24 @@ public class GameService {
     @Transactional
     public VillageResponse recruit(String authorizationHeader, UUID villageId, String unit, int amount) {
         Context context = load(authorizationHeader, villageId);
-        VillageEngine.enqueueRecruit(context.village(), parseUnit(unit), amount, recruitSpeed(context.world(), context.now()), context.now());
+        GameVillage village = context.village();
+        UnitType type = parseUnit(unit);
+        int coins = 0;
+        if (type == UnitType.EMISSARY && amount > 0) {
+            coins = emissaryPricing.standing(village.getPlayerId()).coinsFor(amount);
+            if (village.coinCount() < coins) {
+                throw GameException.conflict(
+                        "RECRUIT_COINS",
+                        "Moedas de ouro insuficientes: " + (amount == 1 ? "este Emissário custa " : "estes Emissários custam ")
+                                + coins + " moeda(s). Cunhe moedas no Paço Real."
+                );
+            }
+        }
+        RecruitOrder order = VillageEngine.enqueueRecruit(village, type, amount, recruitSpeed(context.world(), context.now()), context.now());
+        if (coins > 0) {
+            village.setCoins(village.coinCount() - coins);
+            order.setCoins(coins);
+        }
         return save(context);
     }
 
@@ -365,12 +384,7 @@ public class GameService {
                             : new NextLevelResponse(
                                     nextLevel,
                                     amounts(building.costFor(nextLevel)),
-                                    GameFormulas.buildSeconds(
-                                            building,
-                                            nextLevel,
-                                            VillageEngine.queuedLevel(village, BuildingType.HALL),
-                                            speed
-                                    ),
+                                    VillageEngine.buildSeconds(village, building, nextLevel, speed),
                                     building.populationAt(nextLevel) - building.populationAt(queued)
                             );
                     return new BuildingResponse(
@@ -402,10 +416,14 @@ public class GameService {
                 .map(unit -> new UnitStockResponse(unit.name(), unit.label(), village.unitCount(unit)))
                 .toList();
 
+        int emissaryCoins = village.getPlayerId() == null
+                ? 0
+                : emissaryPricing.standing(village.getPlayerId()).coinsFor(1);
         List<RecruitOptionResponse> options = Arrays.stream(UnitType.values())
                 .map(unit -> {
                     int level = village.level(unit.building());
-                    boolean available = level >= unit.requiredLevel();
+                    boolean researched = VillageEngine.isResearched(village, unit);
+                    boolean available = level >= unit.requiredLevel() && researched;
                     return new RecruitOptionResponse(
                             unit.name(),
                             unit.label(),
@@ -416,7 +434,9 @@ public class GameService {
                             amounts(unit.cost()),
                             unit.population(),
                             GameFormulas.recruitMillisPerUnit(unit, Math.max(1, level), recruitSpeed),
-                            available ? VillageEngine.maxRecruitable(village, unit) : 0
+                            available ? maxRecruitable(village, unit, emissaryCoins) : 0,
+                            researched,
+                            unit == UnitType.EMISSARY ? emissaryCoins : 0
                     );
                 })
                 .toList();
@@ -453,6 +473,7 @@ public class GameService {
                 VillageEngine.storageCapacity(village),
                 GameFormulas.hiddenCapacity(village.level(BuildingType.HIDEOUT)),
                 (int) Math.floor(village.getLoyalty()),
+                village.coinCount(),
                 new PopulationResponse(
                         VillageEngine.populationUsed(village),
                         VillageEngine.populationCapacity(village)
@@ -463,6 +484,23 @@ public class GameService {
                 options,
                 recruitQueue
         );
+    }
+
+    /** Emissaries are also limited by the coins in the village (the price grows with each one). */
+    private static int maxRecruitable(GameVillage village, UnitType unit, int nextEmissaryCoins) {
+        int max = VillageEngine.maxRecruitable(village, unit);
+        if (unit != UnitType.EMISSARY) {
+            return max;
+        }
+        int coins = village.coinCount();
+        int affordable = 0;
+        int price = nextEmissaryCoins;
+        while (affordable < max && coins >= price) {
+            coins -= price;
+            price++;
+            affordable++;
+        }
+        return affordable;
     }
 
     private static ResourceAmounts amounts(Resources resources) {

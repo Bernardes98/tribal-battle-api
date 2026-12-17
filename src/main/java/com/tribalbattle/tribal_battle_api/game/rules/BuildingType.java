@@ -21,6 +21,7 @@ public enum BuildingType {
     BARRACKS(    "Quartel",          25, 0,    200, 170,   90, 1.26, 150, 1.20,  7, 1.17),
     STABLE(      "Estrebaria",       20, 0,    270, 240,  260, 1.26, 300, 1.20,  8, 1.17),
     WORKSHOP(    "Engenharia",       15, 0,    300, 240,  260, 1.26, 450, 1.21,  8, 1.17),
+    FORGE(       "Forja",            20, 0,    220, 180,  240, 1.26, 180, 1.20,  6, 1.17),
     PALISADE(    "Paliçada",         20, 0,     50, 100,   20, 1.26,  90, 1.20,  5, 1.17),
     MARKET(      "Mercado",          25, 0,    100, 100,  100, 1.26, 120, 1.19, 20, 1.17),
     COURT(       "Paço Real",         1, 0,  15000, 18000, 16000, 1.0, 5400, 1.0, 80, 1.0);
@@ -84,6 +85,7 @@ public enum BuildingType {
             case STABLE -> Map.of(HALL, 8, BARRACKS, 5);
             case WORKSHOP -> Map.of(HALL, 10, BARRACKS, 8);
             case PALISADE -> Map.of(BARRACKS, 1);
+            case FORGE -> Map.of(HALL, 5, BARRACKS, 1);
             case MARKET -> Map.of(HALL, 3, WAREHOUSE, 2);
             case HIDEOUT -> Map.of(HALL, 2);
             case COURT -> Map.of(HALL, 15, BARRACKS, 10, MARKET, 5);
@@ -131,7 +133,7 @@ public enum BuildingType {
             case HALL -> 10;
             case COURT -> 500;
             case BARRACKS, STABLE, WORKSHOP -> 8;
-            case MARKET, PALISADE -> 6;
+            case MARKET, PALISADE, FORGE -> 6;
             case HIDEOUT -> 3;
             default -> 5;
         };

@@ -20,6 +20,11 @@ public final class GameFormulas {
     /** Emissaries refuse to travel further than this many fields. */
     public static final double EMISSARY_MAX_DISTANCE = 70;
 
+    /** Resources the Royal Court melts into one gold coin. */
+    public static final Resources COIN_COST = new Resources(12000, 14000, 11000);
+    /** Merchants needed to carry one coin. */
+    public static final int MERCHANTS_PER_COIN = 1;
+
     private GameFormulas() {
     }
 
@@ -49,6 +54,14 @@ public final class GameFormulas {
             return 0;
         }
         return Math.round(150 * Math.pow(1.33, hideoutLevel - 1));
+    }
+
+    /**
+     * Coins for the next emissary: one, plus one for every emissary the player already
+     * has (alive or in training) and every village beyond the first.
+     */
+    public static int emissaryCoins(int emissariesOwned, int villagesOwned) {
+        return 1 + Math.max(0, emissariesOwned) + Math.max(0, villagesOwned - 1);
     }
 
     /** Construction time in seconds, after hall bonus and world speed. */

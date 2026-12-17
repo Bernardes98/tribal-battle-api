@@ -11,6 +11,7 @@ public enum Quest {
     PALISADE("Cerque a aldeia", "Construa a Paliçada.", ProgressMetric.BUILDING, BuildingType.PALISADE, null, 1, new Resources(200, 250, 100)),
     RAID("Primeiro saque", "Ataque uma aldeia bárbara e traga recursos para casa.", ProgressMetric.LOOT, null, null, 1, new Resources(300, 300, 300)),
     HALL("Centro de comando", "Evolua o Salão do Clã ao nível 5.", ProgressMetric.BUILDING, BuildingType.HALL, null, 5, new Resources(400, 400, 300)),
+    FORGE("Fogo na forja", "Construa a Forja para pesquisar novas tropas.", ProgressMetric.BUILDING, BuildingType.FORGE, null, 1, new Resources(300, 250, 350)),
     MARKET("Aberto para negócios", "Construa o Mercado.", ProgressMetric.BUILDING, BuildingType.MARKET, null, 1, new Resources(300, 300, 300)),
     TRIBE("Junte-se a uma tribo", "Funde uma tribo ou aceite um convite.", ProgressMetric.TRIBE, null, null, 1, new Resources(500, 500, 500));
 

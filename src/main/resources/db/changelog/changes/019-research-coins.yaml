@@ -1,0 +1,50 @@
+databaseChangeLog:
+  - changeSet:
+      id: 019-research-coins
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_village
+            columns:
+              - column: { name: coins, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - addColumn:
+            tableName: game_recruit_order
+            columns:
+              - column: { name: coins, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - addColumn:
+            tableName: game_transport
+            columns:
+              - column: { name: coins, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+
+        - createTable:
+            tableName: game_village_research
+            columns:
+              - column: { name: village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: technology, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: level, type: INTEGER, constraints: { nullable: false } }
+        - addPrimaryKey: { tableName: game_village_research, columnNames: "village_id, technology", constraintName: pk_game_village_research }
+        - addForeignKeyConstraint: { baseTableName: game_village_research, baseColumnNames: village_id, referencedTableName: game_village, referencedColumnNames: id, constraintName: fk_game_village_research_village, onDelete: CASCADE }
+
+        - createTable:
+            tableName: game_research_order
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_research_order } }
+              - column: { name: village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: technology, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: target_level, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: started_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: finishes_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: cost_wood, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: cost_stone, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: cost_iron, type: BIGINT, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_research_order, baseColumnNames: village_id, referencedTableName: game_village, referencedColumnNames: id, constraintName: fk_game_research_order_village, onDelete: CASCADE }
+        - createIndex: { tableName: game_research_order, indexName: idx_game_research_order_village, columns: [ { column: { name: village_id } } ] }
+
+        # Villages that already train a unit keep it: their research counts as done.
+        - sql:
+            sql: >
+              INSERT INTO game_village_research (village_id, technology, level)
+              SELECT DISTINCT u.village_id, 'UNIT_' || u.unit, 1
+              FROM game_village_unit u JOIN game_village v ON v.id = u.village_id
+              WHERE v.player_id IS NOT NULL AND u.amount > 0
+                AND u.unit IN ('SWORDSMAN','RAIDER','SCOUT','ARCHER','RIDER','RAM','TREBUCHET','WARDEN')

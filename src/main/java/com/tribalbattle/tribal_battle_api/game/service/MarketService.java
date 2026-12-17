@@ -17,6 +17,7 @@ import com.tribalbattle.tribal_battle_api.game.repository.GameTransportRepositor
 import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import com.tribalbattle.tribal_battle_api.game.rules.CombatResolver;
+import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.MarketRules;
 import com.tribalbattle.tribal_battle_api.game.rules.ResourceType;
 import com.tribalbattle.tribal_battle_api.game.rules.Resources;
@@ -76,17 +77,25 @@ public class MarketService {
             throw GameException.badRequest("INVALID_TARGET", "Mercadores só negociam com aldeias de jogadores.");
         }
         long total = request.wood() + request.stone() + request.iron();
-        if (total <= 0) {
+        int coins = request.coins() == null ? 0 : request.coins();
+        if (total <= 0 && coins <= 0) {
             throw GameException.badRequest("NOTHING_TO_SEND", "Escolha quanto enviar.");
+        }
+        if (coins > 0 && !target.getPlayerId().equals(village.getPlayerId())) {
+            throw GameException.badRequest("COINS_OWN_VILLAGES_ONLY", "Moedas de ouro só viajam entre as suas aldeias.");
+        }
+        if (coins > village.coinCount()) {
+            throw GameException.conflict("NOT_ENOUGH_COINS", "Moedas de ouro insuficientes.");
         }
         Resources cargo = new Resources(request.wood(), request.stone(), request.iron());
         if (!VillageEngine.canAfford(village, cargo)) {
             throw GameException.conflict("NOT_ENOUGH_RESOURCES", "Recursos insuficientes.");
         }
-        int merchants = MarketRules.merchantsFor(total);
+        int merchants = MarketRules.merchantsFor(total) + coins * GameFormulas.MERCHANTS_PER_COIN;
         requireMerchants(village, merchants);
 
         VillageEngine.pay(village, cargo);
+        village.setCoins(village.coinCount() - coins);
         villageRepository.save(village);
         double distance = distance(village, target);
         transportRepository.save(GameTransport.builder()
@@ -97,6 +106,7 @@ public class MarketService {
                 .wood(request.wood())
                 .stone(request.stone())
                 .iron(request.iron())
+                .coins(coins)
                 .merchants(merchants)
                 .sentAt(ctx.now())
                 .arrivesAt(ctx.now().plusMillis(MarketRules.travelMillis(distance, ctx.world().getUnitSpeed())))
@@ -244,6 +254,7 @@ public class MarketService {
                         t.getWood(),
                         t.getStone(),
                         t.getIron(),
+                        t.getCoins() == null ? 0 : t.getCoins(),
                         t.getMerchants(),
                         Boolean.TRUE.equals(t.getTrade()),
                         t.getSentAt(),
@@ -261,6 +272,8 @@ public class MarketService {
                 MarketRules.MIN_RATIO,
                 MarketRules.MAX_RATIO,
                 MarketRules.MAX_OFFERS_PER_VILLAGE,
+                village.coinCount(),
+                GameFormulas.MERCHANTS_PER_COIN,
                 transportResponses,
                 myOffers
         );

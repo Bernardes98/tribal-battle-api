@@ -62,6 +62,11 @@ public class RecruitOrder {
     @Column(name = "finishes_at", nullable = false)
     private Instant finishesAt;
 
+    /** Gold coins paid for the order (emissaries only). */
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer coins = 0;
+
     public int remaining() {
         return amount - completed;
     }

@@ -50,6 +50,21 @@ public final class CombatResolver {
             int wallLevel,
             double luck
     ) {
+        return resolve(attackers, defenders, wallLevel, luck, 0, 0);
+    }
+
+    /**
+     * @param attackBonus  extra attack from forge upgrades, e.g. 0.10 for +10%
+     * @param defenseBonus extra troop defense from forge upgrades of the defending village
+     */
+    public static Outcome resolve(
+            Map<UnitType, Integer> attackers,
+            Map<UnitType, Integer> defenders,
+            int wallLevel,
+            double luck,
+            double attackBonus,
+            double defenseBonus
+    ) {
         int attackingScouts = attackers.getOrDefault(UnitType.SCOUT, 0);
         int defendingScouts = defenders.getOrDefault(UnitType.SCOUT, 0);
         int scoutsLost = scoutLosses(attackingScouts, defendingScouts);
@@ -85,9 +100,10 @@ public final class CombatResolver {
             UnitType unit = entry.getKey();
             troopDefense += entry.getValue() * (unit.defense() * infantryShare + unit.defenseCavalry() * cavalryShare);
         }
+        troopDefense *= 1 + defenseBonus;
         double defensePower = (BASE_VILLAGE_DEFENSE + WALL_FLAT_DEFENSE * wallDuring + troopDefense)
                 * (1 + WALL_BONUS_PER_LEVEL * wallDuring);
-        double attackPower = totalAttack * (1 + luck);
+        double attackPower = totalAttack * (1 + attackBonus) * (1 + luck);
 
         boolean attackerWon = attackPower > defensePower;
         double attackerLossRatio;

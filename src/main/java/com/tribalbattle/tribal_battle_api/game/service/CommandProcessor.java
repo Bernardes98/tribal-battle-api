@@ -182,6 +182,10 @@ public class CommandProcessor {
         target.setWood(Math.max(target.getWood(), Math.min(cap, target.getWood() + transport.getWood())));
         target.setStone(Math.max(target.getStone(), Math.min(cap, target.getStone() + transport.getStone())));
         target.setIron(Math.max(target.getIron(), Math.min(cap, target.getIron() + transport.getIron())));
+        int coins = transport.getCoins() == null ? 0 : transport.getCoins();
+        if (coins > 0) {
+            target.setCoins(target.coinCount() + coins);
+        }
         villageRepository.save(target);
 
         GameVillage origin = villageRepository.findById(transport.getOriginVillageId()).orElse(null);
@@ -223,7 +227,8 @@ public class CommandProcessor {
         int wallBefore = target.level(BuildingType.PALISADE);
         double luckValue = luck.getAsDouble();
         Map<UnitType, Integer> attackers = command.getUnits();
-        CombatResolver.Outcome outcome = CombatResolver.resolve(attackers, defenders, wallBefore, luckValue);
+        CombatResolver.Outcome outcome = CombatResolver.resolve(attackers, defenders, wallBefore, luckValue,
+                VillageEngine.attackBonus(origin), VillageEngine.defenseBonus(target));
 
         // Attacker losses
         Map<UnitType, Integer> attackerLost = CombatResolver.losses(attackers, outcome.attackerLossRatio(), outcome.scoutsLost());
@@ -313,7 +318,8 @@ public class CommandProcessor {
         // Survivors walk home with the loot
         if (!survivors.isEmpty()) {
             double distance = CombatResolver.distance(origin.getX(), origin.getY(), target.getX(), target.getY());
-            long travel = CombatResolver.travelMillis(survivors, distance, world.getUnitSpeed());
+            long travel = Math.round(CombatResolver.travelMillis(survivors, distance, world.getUnitSpeed())
+                    * VillageEngine.travelFactor(origin));
             commandRepository.save(GameCommand.builder()
                     .worldId(command.getWorldId())
                     .type(CommandType.RETURN)

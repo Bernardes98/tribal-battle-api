@@ -154,4 +154,41 @@ class VillageEngineTest {
         assertThat(village.getWood()).isEqualTo(woodAfterPay + refund);
         assertThat(village.getRecruitOrders()).isEmpty();
     }
+
+    @Test
+    void researchNeedsForgeAndUnlocksUnits() {
+        village.getBuildings().put(BuildingType.BARRACKS, 2);
+        village.setWood(1e5);
+        village.setStone(1e5);
+        village.setIron(1e5);
+        assertThatThrownBy(() -> VillageEngine.enqueueRecruit(village, UnitType.SWORDSMAN, 1, SPEED, T0))
+                .hasFieldOrPropertyWithValue("code", "RECRUIT_RESEARCH");
+        assertThat(VillageEngine.researchBlocker(village, com.tribalbattle.tribal_battle_api.game.rules.Technology.UNIT_SWORDSMAN))
+                .isEqualTo("BUILDING");
+
+        village.getBuildings().put(BuildingType.FORGE, 1);
+        var order = VillageEngine.enqueueResearch(village, com.tribalbattle.tribal_battle_api.game.rules.Technology.UNIT_SWORDSMAN, SPEED, T0);
+        VillageEngine.synchronize(village, SPEED, order.getFinishesAt());
+        assertThat(VillageEngine.isResearched(village, UnitType.SWORDSMAN)).isTrue();
+        assertThat(village.getResearchOrders()).isEmpty();
+        VillageEngine.enqueueRecruit(village, UnitType.SWORDSMAN, 1, SPEED, order.getFinishesAt());
+    }
+
+    @Test
+    void harvestResearchCountsFromItsFinishingTime() {
+        village.getBuildings().put(BuildingType.HALL, 3);
+        village.getBuildings().put(BuildingType.WAREHOUSE, 30);
+        village.setWood(1000.0);
+        village.setStone(1000.0);
+        village.setIron(1000.0);
+        var order = VillageEngine.enqueueResearch(village, com.tribalbattle.tribal_battle_api.game.rules.Technology.HARVEST, SPEED, T0);
+        double woodAfterPay = village.getWood();
+        double base = VillageEngine.productionPerHour(village, BuildingType.LUMBER_CAMP, SPEED);
+        java.time.Duration research = java.time.Duration.between(T0, order.getFinishesAt());
+
+        VillageEngine.synchronize(village, SPEED, order.getFinishesAt().plus(research));
+        double hours = research.toMillis() / 3_600_000.0;
+        assertThat(village.getWood()).isCloseTo(woodAfterPay + base * hours + base * 1.1 * hours,
+                org.assertj.core.data.Offset.offset(0.01));
+    }
 }

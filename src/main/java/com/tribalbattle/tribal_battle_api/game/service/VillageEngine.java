@@ -3,10 +3,12 @@ package com.tribalbattle.tribal_battle_api.game.service;
 import com.tribalbattle.tribal_battle_api.game.entity.BuildOrder;
 import com.tribalbattle.tribal_battle_api.game.entity.GameVillage;
 import com.tribalbattle.tribal_battle_api.game.entity.RecruitOrder;
+import com.tribalbattle.tribal_battle_api.game.entity.ResearchOrder;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.QueueType;
 import com.tribalbattle.tribal_battle_api.game.rules.Resources;
+import com.tribalbattle.tribal_battle_api.game.rules.Technology;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
 
 import java.time.Duration;
@@ -58,15 +60,26 @@ public final class VillageEngine {
      * Applies production, finished constructions and finished recruits up to {@code now}.
      */
     public static void synchronize(GameVillage village, double worldSpeed, Instant now) {
-        List<BuildOrder> due = village.getBuildOrders().stream()
+        // Constructions and research change production and storage, so each one is
+        // applied at its own finishing time, in order.
+        List<Object> due = new ArrayList<>();
+        village.getBuildOrders().stream()
                 .filter(order -> !order.getFinishesAt().isAfter(now))
-                .sorted(Comparator.comparing(BuildOrder::getFinishesAt))
-                .toList();
+                .forEach(due::add);
+        village.getResearchOrders().stream()
+                .filter(order -> !order.getFinishesAt().isAfter(now))
+                .forEach(due::add);
+        due.sort(Comparator.comparing(VillageEngine::finishOf));
 
-        for (BuildOrder order : due) {
-            accrue(village, worldSpeed, order.getFinishesAt());
-            village.getBuildings().put(order.getBuilding(), order.getTargetLevel());
-            village.getBuildOrders().remove(order);
+        for (Object item : due) {
+            accrue(village, worldSpeed, finishOf(item));
+            if (item instanceof BuildOrder order) {
+                village.getBuildings().put(order.getBuilding(), order.getTargetLevel());
+                village.getBuildOrders().remove(order);
+            } else if (item instanceof ResearchOrder order) {
+                village.getResearch().put(order.getTechnology(), order.getTargetLevel());
+                village.getResearchOrders().remove(order);
+            }
         }
 
         accrue(village, worldSpeed, now);
@@ -87,6 +100,12 @@ public final class VillageEngine {
                 village.getRecruitOrders().remove(order);
             }
         }
+    }
+
+    private static Instant finishOf(Object item) {
+        return item instanceof BuildOrder order
+                ? order.getFinishesAt()
+                : ((ResearchOrder) item).getFinishesAt();
     }
 
     private static void accrue(GameVillage village, double worldSpeed, Instant until) {
@@ -115,11 +134,78 @@ public final class VillageEngine {
     // ------------------------------------------------------------- queries
 
     public static double productionPerHour(GameVillage village, BuildingType building, double worldSpeed) {
-        return GameFormulas.productionPerHour(village.level(building), worldSpeed);
+        return GameFormulas.productionPerHour(village.level(building), worldSpeed)
+                * (1 + Technology.HARVEST_PER_LEVEL * village.researchLevel(Technology.HARVEST));
     }
 
     public static long storageCapacity(GameVillage village) {
-        return GameFormulas.storageCapacity(village.level(BuildingType.WAREHOUSE));
+        return Math.round(GameFormulas.storageCapacity(village.level(BuildingType.WAREHOUSE))
+                * (1 + Technology.GRANARY_PER_LEVEL * village.researchLevel(Technology.GRANARY)));
+    }
+
+    /** Multiplier on the travel time of troops leaving this village. */
+    public static double travelFactor(GameVillage village) {
+        return 1 - Technology.ROADS_PER_LEVEL * village.researchLevel(Technology.ROADS);
+    }
+
+    /** Extra attack (0.05 = +5%) of troops sent from this village. */
+    public static double attackBonus(GameVillage village) {
+        return Technology.ARMS_PER_LEVEL * village.researchLevel(Technology.ARMS);
+    }
+
+    /** Extra defense of every troop defending this village. */
+    public static double defenseBonus(GameVillage village) {
+        return Technology.ARMOR_PER_LEVEL * village.researchLevel(Technology.ARMOR);
+    }
+
+    /** Construction time of a level, with the hall bonus and the master builders' guild. */
+    public static long buildSeconds(GameVillage village, BuildingType building, int target, double worldSpeed) {
+        long seconds = GameFormulas.buildSeconds(building, target, queuedLevel(village, BuildingType.HALL), worldSpeed);
+        double factor = 1 - Technology.CARPENTRY_PER_LEVEL * village.researchLevel(Technology.CARPENTRY);
+        return Math.max(1, Math.round(seconds * factor));
+    }
+
+    /** Whether the village may recruit the unit as far as research goes. */
+    public static boolean isResearched(GameVillage village, UnitType unit) {
+        Technology technology = Technology.forUnit(unit);
+        return technology == null || village.researchLevel(technology) >= 1;
+    }
+
+    /** Level the research will have once its queued order finishes. */
+    public static int queuedResearchLevel(GameVillage village, Technology technology) {
+        return village.getResearchOrders().stream()
+                .filter(order -> order.getTechnology() == technology)
+                .mapToInt(ResearchOrder::getTargetLevel)
+                .max()
+                .orElse(village.researchLevel(technology));
+    }
+
+    /** Why the next level of {@code technology} cannot be researched now, or null if it can. */
+    public static String researchBlocker(GameVillage village, Technology technology) {
+        int target = queuedResearchLevel(village, technology) + 1;
+        if (target > technology.maxLevel()) {
+            return "MAX_LEVEL";
+        }
+        if (village.level(technology.building()) < technology.requiredBuildingLevel(target)) {
+            return "BUILDING";
+        }
+        Technology prerequisite = technology.prerequisite();
+        if (prerequisite != null && village.researchLevel(prerequisite) < 1) {
+            return "PREREQUISITE";
+        }
+        boolean busy = village.getResearchOrders().stream()
+                .anyMatch(order -> order.getTechnology().category() == technology.category());
+        if (busy) {
+            return "BUSY";
+        }
+        Resources cost = technology.costFor(target);
+        if (exceedsStorage(village, cost)) {
+            return "STORAGE";
+        }
+        if (!canAfford(village, cost)) {
+            return "RESOURCES";
+        }
+        return null;
     }
 
     public static int populationCapacity(GameVillage village) {
@@ -219,8 +305,7 @@ public final class VillageEngine {
         int target = queuedLevel(village, building) + 1;
         Resources cost = building.costFor(target);
         // Hall bonus uses the hall level the construction will start with.
-        int hallLevel = queuedLevel(village, BuildingType.HALL);
-        long seconds = GameFormulas.buildSeconds(building, target, hallLevel, worldSpeed);
+        long seconds = buildSeconds(village, building, target, worldSpeed);
 
         Instant start = village.getBuildOrders().stream()
                 .map(BuildOrder::getFinishesAt)
@@ -295,6 +380,12 @@ public final class VillageEngine {
                     unit.label() + " requer " + unit.building().label() + " nível " + unit.requiredLevel() + "."
             );
         }
+        if (!isResearched(village, unit)) {
+            throw GameException.conflict(
+                    "RECRUIT_RESEARCH",
+                    unit.label() + " precisa ser pesquisado na Forja."
+            );
+        }
         List<RecruitOrder> queue = ordersIn(village, unit.queue());
         if (queue.size() >= GameFormulas.MAX_RECRUIT_ORDERS_PER_QUEUE) {
             throw GameException.conflict("RECRUIT_QUEUE_FULL", "A fila de recrutamento está cheia.");
@@ -330,6 +421,52 @@ public final class VillageEngine {
         return order;
     }
 
+    public static ResearchOrder enqueueResearch(GameVillage village, Technology technology, double worldSpeed, Instant now) {
+        String blocker = researchBlocker(village, technology);
+        if (blocker != null) {
+            throw GameException.conflict("RESEARCH_" + blocker, researchBlockerMessage(blocker, technology, queuedResearchLevel(village, technology) + 1));
+        }
+        int target = queuedResearchLevel(village, technology) + 1;
+        Resources cost = technology.costFor(target);
+        pay(village, cost);
+        ResearchOrder order = ResearchOrder.builder()
+                .village(village)
+                .technology(technology)
+                .targetLevel(target)
+                .startedAt(now)
+                .finishesAt(now.plusSeconds(technology.secondsFor(target, worldSpeed)))
+                .costWood(cost.wood())
+                .costStone(cost.stone())
+                .costIron(cost.iron())
+                .build();
+        village.getResearchOrders().add(order);
+        return order;
+    }
+
+    /** Stops a research and gives back its full cost. */
+    public static void cancelResearch(GameVillage village, UUID orderId) {
+        ResearchOrder order = village.getResearchOrders().stream()
+                .filter(candidate -> candidate.getId().equals(orderId))
+                .findFirst()
+                .orElseThrow(() -> GameException.notFound("RESEARCH_ORDER_NOT_FOUND", "Pesquisa não encontrada."));
+        village.getResearchOrders().remove(order);
+        refund(village, new Resources(order.getCostWood(), order.getCostStone(), order.getCostIron()));
+    }
+
+    private static String researchBlockerMessage(String blocker, Technology technology, int target) {
+        return switch (blocker) {
+            case "MAX_LEVEL" -> technology.label() + " já está no nível máximo.";
+            case "BUSY" -> technology.category() == Technology.Category.FORGE
+                    ? "A Forja já está pesquisando algo."
+                    : "O Salão do Clã já está pesquisando algo.";
+            case "BUILDING" -> technology.label() + " requer " + technology.building().label() + " nível "
+                    + technology.requiredBuildingLevel(target) + ".";
+            case "PREREQUISITE" -> technology.label() + " requer " + technology.prerequisite().label() + ".";
+            case "STORAGE" -> "O armazém não comporta o custo desta pesquisa.";
+            default -> "Recursos insuficientes.";
+        };
+    }
+
     /**
      * Cancels the units of an order that were not recruited yet, refunding part of their cost.
      */
@@ -346,6 +483,10 @@ public final class VillageEngine {
                 Math.round(unrecruited.stone() * GameFormulas.CANCEL_REFUND_RATE),
                 Math.round(unrecruited.iron() * GameFormulas.CANCEL_REFUND_RATE)
         ));
+        int coins = order.getCoins() == null ? 0 : order.getCoins();
+        if (coins > 0 && order.getAmount() > 0) {
+            village.setCoins(village.coinCount() + (int) ((long) coins * order.remaining() / order.getAmount()));
+        }
 
         Instant cursor = now;
         for (RecruitOrder pending : ordersIn(village, order.getQueue())) {

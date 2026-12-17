@@ -122,7 +122,8 @@ public class WarService {
                 .orElseThrow();
         return new TravelPreviewResponse(
                 distance,
-                CombatResolver.travelMillis(parsed, distance, context.world().getUnitSpeed()),
+                Math.round(CombatResolver.travelMillis(parsed, distance, context.world().getUnitSpeed())
+                        * VillageEngine.travelFactor(context.village())),
                 slowest.name()
         );
     }
@@ -192,7 +193,8 @@ public class WarService {
         origin.setAwayPopulation(origin.getAwayPopulation() + CommandProcessor.population(units));
         villageRepository.save(origin);
 
-        long travel = CombatResolver.travelMillis(units, distance(origin, target), context.world().getUnitSpeed());
+        long travel = Math.round(CombatResolver.travelMillis(units, distance(origin, target), context.world().getUnitSpeed())
+                * VillageEngine.travelFactor(origin));
         GameCommand command = commandRepository.save(GameCommand.builder()
                 .worldId(origin.getWorldId())
                 .type(type)
@@ -246,7 +248,8 @@ public class WarService {
         GameVillage origin = villageRepository.findById(support.getOriginVillageId()).orElseThrow();
         GameVillage host = villageRepository.findById(support.getHostVillageId()).orElseThrow();
         Map<UnitType, Integer> units = new EnumMap<>(support.getUnits());
-        long travel = CombatResolver.travelMillis(units, distance(origin, host), context.world().getUnitSpeed());
+        long travel = Math.round(CombatResolver.travelMillis(units, distance(origin, host), context.world().getUnitSpeed())
+                * VillageEngine.travelFactor(origin));
         commandRepository.save(GameCommand.builder()
                 .worldId(support.getWorldId())
                 .type(CommandType.RETURN)

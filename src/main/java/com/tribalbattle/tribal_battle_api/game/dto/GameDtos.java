@@ -138,7 +138,11 @@ public final class GameDtos {
             ResourceAmounts cost,
             int population,
             long millisPerUnit,
-            int maxRecruitable
+            int maxRecruitable,
+            /** False while the unit still needs research in the Forge. */
+            boolean researched,
+            /** Gold coins asked for the next one (emissaries only). */
+            int coinCost
     ) {
     }
 
@@ -168,6 +172,7 @@ public final class GameDtos {
             long storageCapacity,
             long hiddenCapacity,
             int loyalty,
+            int coins,
             PopulationResponse population,
             List<BuildingResponse> buildings,
             List<BuildOrderResponse> buildQueue,

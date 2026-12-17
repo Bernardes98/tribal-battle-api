@@ -61,6 +61,11 @@ public class GameTransport {
     @Column(nullable = false)
     private Long iron;
 
+    /** Gold coins carried; only between villages of the same player. */
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer coins = 0;
+
     @Column(nullable = false)
     private Integer merchants;
 

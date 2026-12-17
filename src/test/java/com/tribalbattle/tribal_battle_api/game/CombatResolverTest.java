@@ -60,6 +60,16 @@ class CombatResolverTest {
     }
 
     @Test
+    void forgeUpgradesBoostAttackAndDefense() {
+        var plain = CombatResolver.resolve(Map.of(UnitType.RAIDER, 10), Map.of(UnitType.LANCER, 10), 0, 0);
+        var sharp = CombatResolver.resolve(Map.of(UnitType.RAIDER, 10), Map.of(UnitType.LANCER, 10), 0, 0, 0.10, 0);
+        var armored = CombatResolver.resolve(Map.of(UnitType.RAIDER, 10), Map.of(UnitType.LANCER, 10), 0, 0, 0, 0.25);
+        assertThat(sharp.attackPower()).isCloseTo(plain.attackPower() * 1.10, org.assertj.core.data.Offset.offset(1e-9));
+        // Village base defense (10) is not boosted, only troops (10 lancers x 15).
+        assertThat(armored.defensePower()).isCloseTo(10 + 150 * 1.25, org.assertj.core.data.Offset.offset(1e-9));
+    }
+
+    @Test
     void luckChangesAttackPower() {
         var good = CombatResolver.resolve(Map.of(UnitType.RAIDER, 10), Map.of(), 0, 0.15);
         var bad = CombatResolver.resolve(Map.of(UnitType.RAIDER, 10), Map.of(), 0, -0.15);

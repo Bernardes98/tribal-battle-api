@@ -1,6 +1,7 @@
 package com.tribalbattle.tribal_battle_api.game.entity;
 
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
+import com.tribalbattle.tribal_battle_api.game.rules.Technology;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
@@ -85,6 +86,11 @@ public class GameVillage {
     @Column(name = "away_population", nullable = false)
     private Integer awayPopulation = 0;
 
+    /** Gold coins minted by the Royal Court; spent on emissaries. */
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer coins = 0;
+
     @Column(name = "resources_updated_at", nullable = false)
     private Instant resourcesUpdatedAt;
 
@@ -118,6 +124,22 @@ public class GameVillage {
     private Map<UnitType, Integer> units = new EnumMap<>(UnitType.class);
 
     @Builder.Default
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "game_village_research",
+            joinColumns = @JoinColumn(name = "village_id")
+    )
+    @MapKeyEnumerated(EnumType.STRING)
+    @MapKeyColumn(name = "technology", length = 30)
+    @Column(name = "level", nullable = false)
+    private Map<Technology, Integer> research = new EnumMap<>(Technology.class);
+
+    @Builder.Default
+    @OneToMany(mappedBy = "village", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("finishesAt ASC")
+    private List<ResearchOrder> researchOrders = new ArrayList<>();
+
+    @Builder.Default
     @OneToMany(mappedBy = "village", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("finishesAt ASC")
     private List<BuildOrder> buildOrders = new ArrayList<>();
@@ -136,6 +158,14 @@ public class GameVillage {
 
     public int level(BuildingType building) {
         return buildings.getOrDefault(building, 0);
+    }
+
+    public int researchLevel(Technology technology) {
+        return research.getOrDefault(technology, 0);
+    }
+
+    public int coinCount() {
+        return coins == null ? 0 : coins;
     }
 
     public int unitCount(UnitType unit) {
