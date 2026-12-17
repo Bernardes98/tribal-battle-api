@@ -147,7 +147,7 @@ public enum Technology {
         return switch (this) {
             case ARMS -> "+5% de ataque das tropas que partem desta aldeia, por nível.";
             case ARMOR -> "+5% de defesa das tropas que defendem esta aldeia, por nível.";
-            case HARVEST -> "+10% de produção de madeira, pedra e ferro, por nível.";
+            case HARVEST -> "+10% de produção de madeira, argila e ferro, por nível.";
             case GRANARY -> "+15% de capacidade do armazém, por nível.";
             case ROADS -> "Tropas desta aldeia marcham 8% mais rápido, por nível.";
             case CARPENTRY -> "Construções 6% mais rápidas, por nível.";

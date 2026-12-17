@@ -445,7 +445,7 @@ public final class VillageEngine {
             throw GameException.conflict("RECRUIT_QUEUE_FULL", "A fila de recrutamento está cheia.");
         }
         if (populationUsed(village) + (long) unit.population() * amount > populationCapacity(village)) {
-            throw GameException.conflict("RECRUIT_POPULATION", "População insuficiente. Amplie as Moradias.");
+            throw GameException.conflict("RECRUIT_POPULATION", "População insuficiente. Amplie a Fazenda.");
         }
         Resources cost = unit.cost().times(amount);
         if (!canAfford(village, cost)) {
@@ -605,7 +605,7 @@ public final class VillageEngine {
             case "MAX_LEVEL" -> building.label() + " já está no nível máximo.";
             case "QUEUE_FULL" -> "A fila de construção está cheia.";
             case "REQUIREMENTS" -> "Requisitos de " + building.label() + " não cumpridos.";
-            case "POPULATION" -> "População insuficiente. Amplie as Moradias.";
+            case "POPULATION" -> "População insuficiente. Amplie a Fazenda.";
             case "STORAGE" -> "O Armazém não comporta o custo. Amplie o Armazém.";
             default -> "Recursos insuficientes.";
         };

@@ -13,10 +13,10 @@ public enum BuildingType {
     //            label              max start  wood stone iron costG  secs  timeG  pop  popG
     HALL(        "Salão do Clã",     20, 1,     90,  80,   70, 1.26,  75, 1.20,  5, 1.17),
     LUMBER_CAMP( "Serraria",         30, 1,     50,  60,   40, 1.25,  60, 1.19,  5, 1.155),
-    QUARRY(      "Pedreira",         30, 1,     65,  50,   40, 1.27,  60, 1.19, 10, 1.14),
+    QUARRY(      "Poço de Argila",   30, 1,     65,  50,   40, 1.27,  60, 1.19, 10, 1.14),
     IRON_MINE(   "Mina de Ferro",    30, 1,     75,  65,   70, 1.25,  72, 1.19, 10, 1.17),
     WAREHOUSE(   "Armazém",          30, 1,     60,  50,   40, 1.265, 60, 1.18,  0, 1.0),
-    HOMESTEAD(   "Moradias",         30, 1,     45,  40,   30, 1.30,  70, 1.19,  0, 1.0),
+    HOMESTEAD(   "Fazenda",          30, 1,     45,  40,   30, 1.30,  70, 1.19,  0, 1.0),
     HIDEOUT(     "Esconderijo",      10, 0,     50,  60,   50, 1.25,  50, 1.20,  2, 1.17),
     BARRACKS(    "Quartel",          25, 0,    200, 170,   90, 1.26, 150, 1.20,  7, 1.17),
     STABLE(      "Estrebaria",       20, 0,    270, 240,  260, 1.26, 300, 1.20,  8, 1.17),

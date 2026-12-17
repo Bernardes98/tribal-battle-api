@@ -3,7 +3,7 @@ package com.tribalbattle.tribal_battle_api.game.rules;
 /** Guided starter tasks, in the order they are suggested, each with a resource reward. */
 public enum Quest {
     LUMBER("Mais madeira", "Evolua a Serraria ao nível 3.", ProgressMetric.BUILDING, BuildingType.LUMBER_CAMP, null, 3, new Resources(150, 100, 50)),
-    QUARRY("Pedra para os muros", "Evolua a Pedreira ao nível 3.", ProgressMetric.BUILDING, BuildingType.QUARRY, null, 3, new Resources(100, 150, 50)),
+    QUARRY("Barro para os muros", "Evolua o Poço de Argila ao nível 3.", ProgressMetric.BUILDING, BuildingType.QUARRY, null, 3, new Resources(100, 150, 50)),
     IRON("Ferro para as armas", "Evolua a Mina de Ferro ao nível 3.", ProgressMetric.BUILDING, BuildingType.IRON_MINE, null, 3, new Resources(100, 100, 150)),
     WAREHOUSE("Guardar o tesouro", "Evolua o Armazém ao nível 4.", ProgressMetric.BUILDING, BuildingType.WAREHOUSE, null, 4, new Resources(200, 200, 200)),
     BARRACKS("Campo de treino", "Construa o Quartel.", ProgressMetric.BUILDING, BuildingType.BARRACKS, null, 1, new Resources(200, 150, 100)),

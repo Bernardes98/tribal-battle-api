@@ -368,3 +368,12 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
 - Também traz os feridos na Casa de Cura, os ataques chegando (com a hora do próximo), os apoios
   chegando e os movimentos que saíram da aldeia.
 - Traz ainda os totais do jogador: recursos, produção por hora, tropas e ataques chegando.
+
+## 21. Argila e Fazenda
+
+- Os recursos passam a se chamar **madeira, argila e ferro**. O edifício da argila é o **Poço de
+  Argila** (`QUARRY`). A chave na API continua `stone`, para não quebrar clientes nem dados salvos.
+- **Moradias** vira **Fazenda** (`HOMESTEAD`). Como antes, é a **única** fonte de população: cada
+  edifício e cada tropa ocupa população, e quando a Fazenda enche a mensagem de erro pede "Amplie a
+  Fazenda.". A missão do Poço de Argila e a pesquisa de colheita também usam os nomes novos.
+- Não precisa de migração: só os textos mudaram.
