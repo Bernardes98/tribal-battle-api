@@ -82,6 +82,7 @@ public class WarService {
         List<GameVillage> villages = villageRepository.findAllByWorldIdAndXBetweenAndYBetween(
                 worldId, x - r, x + r, y - r, y + r);
         Map<UUID, GamePlayer> players = players(villages);
+        Instant now = access.now();
         Map<UUID, TribeService.PlayerAffiliation> affiliations = tribeService.affiliations(me, players.keySet());
 
         List<MapVillage> result = villages.stream()
@@ -100,7 +101,8 @@ public class WarService {
                             kind,
                             affiliation == null ? null : affiliation.tribeId(),
                             affiliation == null ? null : affiliation.tribeTag(),
-                            affiliation == null ? null : affiliation.relation()
+                            affiliation == null ? null : affiliation.relation(),
+                            owner != null && owner.isProtectedAt(now) ? owner.getProtectedUntil() : null
                     );
                 })
                 .toList();
@@ -163,6 +165,13 @@ public class WarService {
         if (type == CommandType.ATTACK && origin.getPlayerId().equals(target.getPlayerId())) {
             throw GameException.badRequest("COMMAND_OWN_VILLAGE", "Você não pode atacar suas próprias aldeias.");
         }
+        if (type == CommandType.ATTACK && target.getPlayerId() != null) {
+            GamePlayer defender = playerRepository.findById(target.getPlayerId()).orElseThrow();
+            if (defender.isProtectedAt(context.now())) {
+                throw GameException.conflict("TARGET_PROTECTED",
+                        defender.getName() + " está sob proteção de iniciante e não pode ser atacado ainda.");
+            }
+        }
 
         Map<UnitType, Integer> units = parseUnits(request.units());
         if (units.isEmpty()) {
@@ -218,6 +227,11 @@ public class WarService {
                 .build());
 
         Map<UUID, GameVillage> villages = Map.of(origin.getId(), origin, target.getId(), target);
+        if (type == CommandType.ATTACK && target.getPlayerId() != null && context.player().isProtectedAt(context.now())) {
+            // Attacking another player gives up the beginner protection for good.
+            context.player().setProtectedUntil(null);
+            playerRepository.save(context.player());
+        }
         return toCommand(command, origin.getId(), villages, players(villages.values()), context.now());
     }
 

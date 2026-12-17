@@ -113,6 +113,8 @@ A aplicação aceita:
 - `FRONTEND_ORIGIN`
 - `GAME_CLOCK_OFFSET`: adianta o relógio do jogo para testes locais (ex.: `PT14H` para jogar no
   período noturno durante o dia). Deixe vazio em produção.
+- `BEGINNER_PROTECTION`: duração da proteção de iniciante na velocidade 1 (padrão `P3D`; `PT0S`
+  desliga).
 
 Sem variáveis definidas, usa os valores locais do `compose.yaml`.
 
@@ -296,3 +298,14 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
 - A prévia do ataque (`POST /villages/{id}/commands/preview`) traz `morale` e `nightArrival`; o
   relatório de batalha traz `morale` e `night`; `GET /config` traz `night` (fuso, horas, fator de
   defesa e moral mínima).
+
+## 15. Ajustes de equilíbrio: proteção de iniciante
+
+- Todo jogador que entra no mundo (ou recomeça depois de perder todas as aldeias) fica **3 dias**
+  protegido, divididos pela velocidade do mundo (`game_player.protected_until`, migração 021).
+- Ninguém pode atacar um jogador protegido (`TARGET_PROTECTED`, 409). Apoio e comércio continuam
+  liberados.
+- O jogador protegido pode saquear aldeias bárbaras à vontade. Se atacar outro jogador, a proteção
+  acaba na hora, para sempre.
+- A aldeia (`GET /villages/{id}`) traz `protectedUntil` do dono, e o mapa traz `protectedUntil` de
+  cada aldeia de jogador protegido.

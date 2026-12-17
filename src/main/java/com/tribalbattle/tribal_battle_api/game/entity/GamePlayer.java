@@ -46,8 +46,16 @@ public class GamePlayer {
     @Column(name = "hero_item", length = 30)
     private HeroItem heroItem;
 
+    /** End of the beginner protection, or null when it is over. */
+    @Column(name = "protected_until")
+    private Instant protectedUntil;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public boolean isProtectedAt(Instant now) {
+        return protectedUntil != null && protectedUntil.isAfter(now);
+    }
 
     @PrePersist
     public void prePersist() {

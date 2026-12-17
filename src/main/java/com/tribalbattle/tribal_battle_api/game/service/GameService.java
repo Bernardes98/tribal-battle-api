@@ -59,6 +59,10 @@ public class GameService {
     private final EmissaryPricing emissaryPricing;
     private final Clock gameClock;
 
+    /** Beginner protection at speed 1; divided by the world speed. Zero turns it off. */
+    @org.springframework.beans.factory.annotation.Value("${app.game.beginner-protection:P3D}")
+    private java.time.Duration beginnerProtection;
+
     // ------------------------------------------------------------ static
 
     public GameConfigResponse config() {
@@ -159,6 +163,12 @@ public class GameService {
         VillageEngine.initialize(village, gameClock.instant());
         villageRepository.save(village);
         spawnBarbarians(world, position[0], position[1]);
+        if (!beginnerProtection.isZero()) {
+            // Same rule for a fresh start after losing every village.
+            player.setProtectedUntil(gameClock.instant().plusMillis(
+                    Math.round(beginnerProtection.toMillis() / world.getSpeed())));
+            playerRepository.save(player);
+        }
 
         return toPlayer(player);
     }
@@ -246,7 +256,7 @@ public class GameService {
 
     // ----------------------------------------------------------- helpers
 
-    private record Context(GameWorld world, GameVillage village, Instant now) {
+    private record Context(GameWorld world, GamePlayer player, GameVillage village, Instant now) {
     }
 
     /** World speed for construction, boosted during the masons' festival. */
@@ -261,12 +271,12 @@ public class GameService {
 
     private Context load(String authorizationHeader, UUID villageId) {
         GameAccess.VillageContext context = access.ownVillage(authorizationHeader, villageId);
-        return new Context(context.world(), context.village(), context.now());
+        return new Context(context.world(), context.player(), context.village(), context.now());
     }
 
     private VillageResponse save(Context context) {
         GameVillage saved = villageRepository.saveAndFlush(context.village());
-        return toVillage(new Context(context.world(), saved, context.now()));
+        return toVillage(new Context(context.world(), context.player(), saved, context.now()));
     }
 
     private AppUser requireUser(String authorizationHeader) {
@@ -482,6 +492,7 @@ public class GameService {
                 village.getY(),
                 VillageEngine.points(village),
                 context.now(),
+                context.player().isProtectedAt(context.now()) ? context.player().getProtectedUntil() : null,
                 amounts(VillageEngine.stock(village)),
                 new ProductionRates(
                         VillageEngine.productionPerHour(village, BuildingType.LUMBER_CAMP, context.world().getSpeed()),

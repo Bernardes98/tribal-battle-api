@@ -58,6 +58,8 @@ app:
   game:
     # Moves game time forward for local testing (e.g. PT14H to play at night). Keep zero in production.
     clock-offset: ${GAME_CLOCK_OFFSET:PT0S}
+    # Beginner protection at world speed 1 (divided by the speed). PT0S turns it off.
+    beginner-protection: ${BEGINNER_PROTECTION:P3D}
   http:
     max-request-bytes: ${MAX_REQUEST_BYTES:12582912}
     trust-forwarded-for: ${TRUST_FORWARDED_FOR:false}

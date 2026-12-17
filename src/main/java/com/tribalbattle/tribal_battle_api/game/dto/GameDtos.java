@@ -167,6 +167,8 @@ public final class GameDtos {
             int y,
             int points,
             Instant serverTime,
+            /** End of the owner's beginner protection, or null. */
+            Instant protectedUntil,
             ResourceAmounts resources,
             ProductionRates production,
             long storageCapacity,
@@ -195,7 +197,9 @@ public final class GameDtos {
             UUID tribeId,
             String tribeTag,
             /** Seen from the viewer's tribe: TRIBE, ALLY, NAP, ENEMY or null. */
-            String relation
+            String relation,
+            /** End of the owner's beginner protection, or null. */
+            Instant protectedUntil
     ) {
     }
 
