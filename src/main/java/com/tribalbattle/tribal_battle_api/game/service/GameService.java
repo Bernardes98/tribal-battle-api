@@ -123,6 +123,7 @@ public class GameService {
     public PlayerResponse join(String authorizationHeader, UUID worldId, String requestedName) {
         AppUser user = requireUser(authorizationHeader);
         GameWorld world = requireWorld(worldId);
+        GameAccess.requireOpen(world);
 
         java.util.Optional<GamePlayer> existing = playerRepository.findByWorldIdAndUserId(worldId, user.getId());
         if (existing.isPresent()) {
@@ -204,6 +205,7 @@ public class GameService {
     @Transactional
     public VillageResponse build(String authorizationHeader, UUID villageId, String building) {
         Context context = load(authorizationHeader, villageId);
+        GameAccess.requireOpen(context.world());
         VillageEngine.enqueueBuild(context.village(), parseBuilding(building), buildSpeed(context.world(), context.now()), context.now());
         return save(context);
     }
@@ -218,6 +220,7 @@ public class GameService {
     @Transactional
     public VillageResponse recruit(String authorizationHeader, UUID villageId, String unit, int amount) {
         Context context = load(authorizationHeader, villageId);
+        GameAccess.requireOpen(context.world());
         GameVillage village = context.village();
         UnitType type = parseUnit(unit);
         if (type == UnitType.HERO) {
@@ -377,7 +380,9 @@ public class GameService {
                 world.getSpeed(),
                 world.getUnitSpeed(),
                 playerRepository.countByWorldId(world.getId()),
-                joined
+                joined,
+                world.getEndedAt(),
+                world.getWinnerTribeTag()
         );
     }
 
@@ -492,7 +497,7 @@ public class GameService {
                 village.getY(),
                 VillageEngine.points(village),
                 context.now(),
-                context.player().isProtectedAt(context.now()) ? context.player().getProtectedUntil() : null,
+                !context.world().isEnded() && context.player().isProtectedAt(context.now()) ? context.player().getProtectedUntil() : null,
                 amounts(VillageEngine.stock(village)),
                 new ProductionRates(
                         VillageEngine.productionPerHour(village, BuildingType.LUMBER_CAMP, context.world().getSpeed()),

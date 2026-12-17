@@ -140,6 +140,7 @@ public class WarService {
     @Transactional
     public CommandResponse send(String authorizationHeader, UUID villageId, SendCommandRequest request) {
         VillageContext context = access.ownVillage(authorizationHeader, villageId);
+        GameAccess.requireOpen(context.world());
         GameVillage origin = context.village();
 
         CommandType type;

@@ -63,6 +63,24 @@ public interface GameVillageRepository extends JpaRepository<GameVillage, UUID> 
             Integer maxY
     );
 
+    long countByWorldIdAndPlayerIdIsNotNull(UUID worldId);
+
+    /** Villages per tribe in a world, biggest first. */
+    @Query("""
+            select m.tribeId as tribeId, count(v) as villages
+            from GameVillage v, GameTribeMember m
+            where v.playerId = m.playerId and v.worldId = :worldId
+            group by m.tribeId
+            order by count(v) desc
+            """)
+    List<TribeVillages> villagesPerTribe(@org.springframework.data.repository.query.Param("worldId") UUID worldId);
+
+    interface TribeVillages {
+        UUID getTribeId();
+
+        Long getVillages();
+    }
+
     /** Total points of a player, used for morale. */
     @Query("select coalesce(sum(v.points), 0) from GameVillage v where v.playerId = :playerId")
     long totalPoints(@org.springframework.data.repository.query.Param("playerId") UUID playerId);

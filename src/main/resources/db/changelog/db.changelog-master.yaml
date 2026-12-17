@@ -59,3 +59,5 @@ databaseChangeLog:
       file: db/changelog/changes/020-hero-items.yaml
   - include:
       file: db/changelog/changes/021-beginner-protection.yaml
+  - include:
+      file: db/changelog/changes/022-world-end.yaml

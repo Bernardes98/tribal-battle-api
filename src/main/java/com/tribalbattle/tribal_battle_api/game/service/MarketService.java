@@ -71,6 +71,7 @@ public class MarketService {
     @Transactional
     public MarketResponse send(String authorizationHeader, UUID villageId, SendResourcesRequest request) {
         VillageContext ctx = access.ownVillage(authorizationHeader, villageId);
+        GameAccess.requireOpen(ctx.world());
         GameVillage village = ctx.village();
         GameVillage target = requireTarget(village, request.targetVillageId());
         if (target.getPlayerId() == null) {
@@ -142,6 +143,7 @@ public class MarketService {
     @Transactional
     public MarketResponse createOffer(String authorizationHeader, UUID villageId, CreateOfferRequest request) {
         VillageContext ctx = access.ownVillage(authorizationHeader, villageId);
+        GameAccess.requireOpen(ctx.world());
         GameVillage village = ctx.village();
         ResourceType give = resource(request.offerResource());
         ResourceType want = resource(request.wantResource());
@@ -200,6 +202,7 @@ public class MarketService {
     @Transactional
     public MarketResponse acceptOffer(String authorizationHeader, UUID villageId, UUID offerId) {
         VillageContext ctx = access.ownVillage(authorizationHeader, villageId);
+        GameAccess.requireOpen(ctx.world());
         GameVillage buyer = ctx.village();
         GameMarketOffer offer = offerRepository.findById(offerId)
                 .filter(o -> o.getWorldId().equals(buyer.getWorldId()))

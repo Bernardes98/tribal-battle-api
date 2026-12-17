@@ -76,6 +76,14 @@ public class GameAccess {
         commandProcessor.processDue(gameClock.instant());
     }
 
+    /** Refuses actions that change the game once the world has ended. */
+    public static void requireOpen(GameWorld world) {
+        if (world.isEnded()) {
+            throw GameException.conflict("WORLD_ENDED", "Este mundo terminou: a tribo ["
+                    + world.getWinnerTribeTag() + "] " + world.getWinnerTribeName() + " venceu por domínio.");
+        }
+    }
+
     public static GameException villageNotFound() {
         return GameException.notFound("VILLAGE_NOT_FOUND", "Aldeia não encontrada.");
     }

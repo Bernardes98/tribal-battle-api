@@ -23,6 +23,7 @@ public class CommandScheduler {
     private final CommandProcessor processor;
     private final VillageSettler settler;
     private final Clock gameClock;
+    private final DominationService domination;
 
     @Scheduled(fixedDelayString = "${app.game.scheduler.delay-ms:1000}")
     public void tick() {
@@ -30,6 +31,15 @@ public class CommandScheduler {
             processor.processDue(gameClock.instant());
         } catch (RuntimeException exception) {
             log.warn("Command processing failed; will retry on next tick", exception);
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${app.game.scheduler.domination-delay-ms:60000}")
+    public void domination() {
+        try {
+            domination.evaluateAll();
+        } catch (RuntimeException exception) {
+            log.debug("Domination check skipped", exception);
         }
     }
 

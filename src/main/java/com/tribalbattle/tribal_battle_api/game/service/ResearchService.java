@@ -45,6 +45,7 @@ public class ResearchService {
     @Transactional
     public ResearchResponse start(String authorizationHeader, UUID villageId, String code) {
         VillageContext ctx = access.ownVillage(authorizationHeader, villageId);
+        GameAccess.requireOpen(ctx.world());
         VillageEngine.enqueueResearch(ctx.village(), parse(code), ctx.world().getSpeed(), ctx.now());
         villageRepository.saveAndFlush(ctx.village());
         return toResearch(ctx);
@@ -130,6 +131,7 @@ public class ResearchService {
     @Transactional
     public CourtResponse mint(String authorizationHeader, UUID villageId, int amount) {
         VillageContext ctx = access.ownVillage(authorizationHeader, villageId);
+        GameAccess.requireOpen(ctx.world());
         GameVillage village = ctx.village();
         if (village.level(BuildingType.COURT) < 1) {
             throw GameException.conflict("MINT_NO_COURT", "Construa o Paço Real para cunhar moedas.");

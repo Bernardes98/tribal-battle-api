@@ -66,7 +66,10 @@ public final class GameDtos {
             double speed,
             double unitSpeed,
             long playerCount,
-            boolean joined
+            boolean joined,
+            /** Set when the world has ended by domination. */
+            Instant endedAt,
+            String winnerTribeTag
     ) {
     }
 

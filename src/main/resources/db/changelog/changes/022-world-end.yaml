@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 022-world-end
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_world
+            columns:
+              - column: { name: domination_tribe_id, type: UUID }
+              - column: { name: domination_since, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: ended_at, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: winner_tribe_id, type: UUID }
+              - column: { name: winner_tribe_name, type: VARCHAR(100) }
+              - column: { name: winner_tribe_tag, type: VARCHAR(10) }

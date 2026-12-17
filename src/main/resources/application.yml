@@ -60,6 +60,12 @@ app:
     clock-offset: ${GAME_CLOCK_OFFSET:PT0S}
     # Beginner protection at world speed 1 (divided by the speed). PT0S turns it off.
     beginner-protection: ${BEGINNER_PROTECTION:P3D}
+    # End of the world: a tribe holding this share of the players' villages (and at least
+    # min-villages of them) for the hold time (divided by the world speed) wins.
+    domination:
+      share: ${DOMINATION_SHARE:0.6}
+      hold: ${DOMINATION_HOLD:P7D}
+      min-villages: ${DOMINATION_MIN_VILLAGES:50}
   http:
     max-request-bytes: ${MAX_REQUEST_BYTES:12582912}
     trust-forwarded-for: ${TRUST_FORWARDED_FOR:false}

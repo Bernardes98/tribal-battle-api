@@ -113,6 +113,8 @@ A aplicação aceita:
 - `FRONTEND_ORIGIN`
 - `GAME_CLOCK_OFFSET`: adianta o relógio do jogo para testes locais (ex.: `PT14H` para jogar no
   período noturno durante o dia). Deixe vazio em produção.
+- `DOMINATION_SHARE`, `DOMINATION_HOLD`, `DOMINATION_MIN_VILLAGES`: regra do fim de mundo
+  (padrão `0.6`, `P7D` e `50`).
 - `BEGINNER_PROTECTION`: duração da proteção de iniciante na velocidade 1 (padrão `P3D`; `PT0S`
   desliga).
 
@@ -309,3 +311,15 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   acaba na hora, para sempre.
 - A aldeia (`GET /villages/{id}`) traz `protectedUntil` do dono, e o mapa traz `protectedUntil` de
   cada aldeia de jogador protegido.
+
+## 16. Fim de mundo
+
+- **Vitória por domínio:** vence a tribo que tiver **60%** das aldeias de jogadores (e pelo menos
+  50 aldeias) e mantiver isso por **7 dias** sem interrupção, divididos pela velocidade do mundo.
+  Aldeias bárbaras não contam. Se cair abaixo da meta, a contagem recomeça.
+- O domínio é conferido a cada minuto pelo agendador e sempre que alguém consulta
+  `GET /worlds/{id}/domination` (cinco maiores tribos, líder, `endsAt`, vencedor e membros).
+- **Mundo encerrado** (`game_world.ended_at`, migração 022): continua visível, mas construir,
+  recrutar, atacar, comerciar, pesquisar, cunhar moedas e entrar no mundo respondem
+  `WORLD_ENDED` (409). Cancelar ordens e ler continuam liberados. A lista de mundos traz
+  `endedAt` e `winnerTribeTag`.
