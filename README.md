@@ -358,3 +358,13 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   para saber se vem um aríete ou um emissário.
 - Sem torre, `spottedAt` e `slowestUnit` vêm `null`. Não precisa de migração: os edifícios já ficam em
   `game_village_building`.
+
+## 20. Visão geral das aldeias
+
+- `GET /worlds/{id}/overview` traz todas as aldeias do jogador numa resposta, sincronizadas até agora
+  (só leitura, como a tela da aldeia). Para cada uma: recursos, produção, armazém, população, lealdade
+  e tropas em casa, além das filas de construção, recrutamento e pesquisa. De cada fila vem o item
+  atual, quantos vêm depois, quando o atual termina e quando a fila esvazia.
+- Também traz os feridos na Casa de Cura, os ataques chegando (com a hora do próximo), os apoios
+  chegando e os movimentos que saíram da aldeia.
+- Traz ainda os totais do jogador: recursos, produção por hora, tropas e ataques chegando.

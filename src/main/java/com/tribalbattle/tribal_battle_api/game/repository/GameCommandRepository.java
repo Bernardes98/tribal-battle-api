@@ -13,4 +13,7 @@ public interface GameCommandRepository extends JpaRepository<GameCommand, UUID> 
     List<GameCommand> findByArrivesAtLessThanEqualOrderByArrivesAtAsc(Instant now, Pageable pageable);
 
     List<GameCommand> findByOriginVillageIdOrTargetVillageIdOrderByArrivesAtAsc(UUID originVillageId, UUID targetVillageId);
+
+    List<GameCommand> findByOriginVillageIdInOrTargetVillageIdIn(
+            java.util.Collection<UUID> originVillageIds, java.util.Collection<UUID> targetVillageIds);
 }
