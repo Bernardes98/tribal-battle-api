@@ -87,7 +87,8 @@ public final class GameDtos {
             UUID worldId,
             String name,
             int points,
-            List<VillageSummary> villages
+            List<VillageSummary> villages,
+            int tutorialStep
     ) {
     }
 
@@ -332,5 +333,12 @@ public final class GameDtos {
 
     /** Night bonus and morale, the same in every world. Hours are in {@code zone}. */
     public record NightRules(String zone, int startHour, int endHour, double defenseFactor, double minMorale) {
+    }
+
+    /** Where the player is in the guided tutorial. */
+    public record TutorialResponse(int step, boolean finished, ResourceAmounts reward) {
+    }
+
+    public record TutorialStepRequest(int step) {
     }
 }

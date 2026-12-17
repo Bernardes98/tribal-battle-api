@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 025-tutorial
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_player
+            columns:
+              - column:
+                  name: tutorial_step
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints: { nullable: false }
+        # Players who already exist know the game: the tutorial starts finished for them.
+        - update:
+            tableName: game_player
+            columns:
+              - column: { name: tutorial_step, valueNumeric: 10 }

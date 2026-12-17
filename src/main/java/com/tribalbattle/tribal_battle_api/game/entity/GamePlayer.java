@@ -50,6 +50,11 @@ public class GamePlayer {
     @Column(name = "protected_until")
     private Instant protectedUntil;
 
+    /** Step of the guided tutorial; {@code Tutorial.FINISHED} once it is over or skipped. */
+    @Builder.Default
+    @Column(name = "tutorial_step", nullable = false)
+    private int tutorialStep = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

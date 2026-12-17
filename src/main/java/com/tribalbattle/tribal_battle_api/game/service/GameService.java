@@ -401,7 +401,7 @@ public class GameService {
                 ))
                 .toList();
         int points = villages.stream().mapToInt(VillageSummary::points).sum();
-        return new PlayerResponse(player.getId(), player.getWorldId(), player.getName(), points, villages);
+        return new PlayerResponse(player.getId(), player.getWorldId(), player.getName(), points, villages, player.getTutorialStep());
     }
 
     private VillageResponse toVillage(Context context) {

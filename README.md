@@ -393,3 +393,21 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
 - `population` agora também traz como a população da Fazenda se divide: `buildings` (edifícios,
   incluindo níveis na fila), `troops` (em casa, fora e em treino) e `wounded` (feridos na Casa de
   Cura).
+
+## 23. Tutorial guiado
+
+- Migração `025-tutorial` cria a coluna `game_player.tutorial_step`. Ela começa em 0 para quem entra
+  num mundo. Jogadores que já existiam começam com **10** (tutorial concluído), para o tutorial não
+  aparecer em contas antigas.
+- `GET /worlds/{id}/me` traz `tutorialStep`.
+- `POST /villages/{id}/tutorial` com `{ "step": n }` avança o tutorial até o passo `n` (0 a 9).
+  - Voltar ou repetir um passo não muda nada.
+  - Passar do passo 4 exige a Serraria evoluída (nível 2 construído ou na fila). Sem isso, a resposta
+    é `TUTORIAL_UPGRADE_FIRST`.
+- `POST /villages/{id}/tutorial/finish` só funciona no passo 9.
+  - Coloca **250 de madeira, argila e ferro** na aldeia, até o limite do Armazém, e encerra o
+    tutorial (passo 10).
+  - Paga uma única vez: chamar de novo dá `TUTORIAL_FINISHED`.
+- `POST /villages/{id}/tutorial/skip` encerra o tutorial sem o presente.
+- Os passos, de 0 a 9: boas-vindas, recursos, Fazenda, abrir a Serraria, evoluí-la, fila, abrir o
+  mapa, voltar à aldeia, missões e presente.
