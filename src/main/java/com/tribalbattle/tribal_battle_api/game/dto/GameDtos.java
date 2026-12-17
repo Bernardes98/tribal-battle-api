@@ -232,7 +232,11 @@ public final class GameDtos {
             /** Hidden (null) for incoming attacks. */
             Map<String, Integer> units,
             ResourceAmounts loot,
-            boolean cancellable
+            boolean cancellable,
+            /** Incoming attacks: when the target's Watchtower spots it (null without a tower). */
+            Instant spottedAt,
+            /** Incoming attacks: the unit setting its pace, once spotted. */
+            String slowestUnit
     ) {
     }
 

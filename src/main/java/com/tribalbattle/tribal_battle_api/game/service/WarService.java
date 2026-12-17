@@ -433,6 +433,18 @@ public class WarService {
     ) {
         boolean outgoing = command.getOriginVillageId().equals(viewerVillageId);
         boolean hideUnits = !outgoing && command.getType() == CommandType.ATTACK;
+        Instant spottedAt = null;
+        UnitType slowest = null;
+        if (hideUnits) {
+            GameVillage source = villages.get(command.getSourceVillageId());
+            GameVillage target = villages.get(command.getTargetVillageId());
+            int radius = target == null ? 0 : GameFormulas.watchtowerRadius(target.level(BuildingType.WATCHTOWER));
+            if (source != null && radius > 0) {
+                spottedAt = GameFormulas.spottedAt(command.getSentAt(), command.getArrivesAt(), distance(source, target), radius);
+                slowest = GameFormulas.slowestUnit(command.getUnits());
+            }
+        }
+        boolean spotted = spottedAt != null && slowest != null && !now.isBefore(spottedAt);
         ResourceAmounts loot = command.getType() == CommandType.RETURN
                 ? new ResourceAmounts(command.getLootWood(), command.getLootStone(), command.getLootIron())
                 : null;
@@ -446,7 +458,9 @@ public class WarService {
                 command.getArrivesAt(),
                 hideUnits ? null : names(command.getUnits()),
                 loot,
-                outgoing && isCancellable(command, now)
+                outgoing && isCancellable(command, now),
+                spottedAt,
+                spotted ? slowest.name() : null
         );
     }
 

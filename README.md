@@ -347,3 +347,14 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   Erros: `FARM_TEMPLATE_EMPTY`, `FARM_NOT_BARBARIAN`, `FARM_UNIT_NOT_ALLOWED` e os do envio normal.
 - O resultado vem de `game_farm_result` (migração 024), gravado a cada ataque a uma aldeia bárbara,
   sem precisar ler os relatórios.
+
+## 19. Torre de Vigia
+
+- Novo edifício **Torre de Vigia** (`WATCHTOWER`, até o nível 20, requer Salão do Clã 5 e Paliçada 1).
+  O raio é de **nível + 1 campos** (nível 1: 2 campos; nível 20: 21 campos).
+- Os ataques que chegam continuam sem mostrar as tropas. Com a torre, `GET /villages/{id}/movements`
+  traz em cada ataque recebido `spottedAt`, o momento em que ele entra no raio (o ataque anda em linha
+  reta). A partir daí traz `slowestUnit`, a unidade mais lenta, que é a que define a velocidade. Assim dá
+  para saber se vem um aríete ou um emissário.
+- Sem torre, `spottedAt` e `slowestUnit` vêm `null`. Não precisa de migração: os edifícios já ficam em
+  `game_village_building`.

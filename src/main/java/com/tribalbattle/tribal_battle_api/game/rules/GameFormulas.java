@@ -26,6 +26,35 @@ public final class GameFormulas {
     public static int hospitalBeds(int level) {
         return Math.max(0, level) * BEDS_PER_LEVEL;
     }
+
+    /** Fields around the village where the Watchtower spots incoming attacks (0 without one). */
+    public static int watchtowerRadius(int level) {
+        return level <= 0 ? 0 : level + 1;
+    }
+
+    /**
+     * When an attack moving in a straight line from {@code sentAt} to {@code arrivesAt} over
+     * {@code distance} fields comes within {@code radius} fields of its target.
+     */
+    public static java.time.Instant spottedAt(java.time.Instant sentAt, java.time.Instant arrivesAt, double distance, int radius) {
+        if (radius <= 0) {
+            return null;
+        }
+        if (distance <= radius) {
+            return sentAt;
+        }
+        long travel = java.time.Duration.between(sentAt, arrivesAt).toMillis();
+        return arrivesAt.minusMillis(Math.round(travel * (radius / distance)));
+    }
+
+    /** The unit that sets a group's pace: the one with the most minutes per field. */
+    public static UnitType slowestUnit(java.util.Map<UnitType, Integer> units) {
+        return units.entrySet().stream()
+                .filter(entry -> entry.getValue() > 0)
+                .map(java.util.Map.Entry::getKey)
+                .max(java.util.Comparator.comparingInt(UnitType::minutesPerField))
+                .orElse(null);
+    }
     public static final int EMISSARY_MIN_DROP = 20;
     public static final int EMISSARY_MAX_DROP = 35;
     /** Emissaries refuse to travel further than this many fields. */
