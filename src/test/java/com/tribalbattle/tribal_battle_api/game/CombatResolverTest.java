@@ -70,6 +70,24 @@ class CombatResolverTest {
     }
 
     @Test
+    void heroItemsBoostTheirUnitAndRams() {
+        var plain = CombatResolver.resolve(Map.of(UnitType.LANCER, 10, UnitType.RAIDER, 10), Map.of(), 0, 0);
+        var spear = CombatResolver.resolve(Map.of(UnitType.LANCER, 10, UnitType.RAIDER, 10), Map.of(), 0, 0,
+                new CombatResolver.Modifiers(0, 0, Map.of(UnitType.LANCER, 0.30), Map.of(), 1));
+        // Only the lancers (10 x 10 attack) get +30%.
+        assertThat(spear.attackPower() - plain.attackPower()).isCloseTo(30, org.assertj.core.data.Offset.offset(1e-9));
+
+        var shield = CombatResolver.resolve(Map.of(UnitType.RAIDER, 10), Map.of(UnitType.LANCER, 10), 0, 0,
+                new CombatResolver.Modifiers(0, 0, Map.of(), Map.of(UnitType.LANCER, 0.20), 1));
+        assertThat(shield.defensePower()).isCloseTo(10 + 150 * 1.2, org.assertj.core.data.Offset.offset(1e-9));
+
+        var rams = CombatResolver.resolve(Map.of(UnitType.RAIDER, 500, UnitType.RAM, 20), Map.of(), 10, 0);
+        var hammer = CombatResolver.resolve(Map.of(UnitType.RAIDER, 500, UnitType.RAM, 20), Map.of(), 10, 0,
+                new CombatResolver.Modifiers(0, 0, Map.of(), Map.of(), 2));
+        assertThat(hammer.wallAfter()).isLessThan(rams.wallAfter());
+    }
+
+    @Test
     void luckChangesAttackPower() {
         var good = CombatResolver.resolve(Map.of(UnitType.RAIDER, 10), Map.of(), 0, 0.15);
         var bad = CombatResolver.resolve(Map.of(UnitType.RAIDER, 10), Map.of(), 0, -0.15);

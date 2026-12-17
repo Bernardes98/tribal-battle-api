@@ -10,6 +10,9 @@ import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.TroopLine;
 import com.tribalbattle.tribal_battle_api.game.dto.ReportPayloads.VillageRef;
 import com.tribalbattle.tribal_battle_api.game.entity.GameCommand;
 import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
+import com.tribalbattle.tribal_battle_api.game.entity.GamePlayerItem;
+import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerItemRepository;
+import com.tribalbattle.tribal_battle_api.game.rules.HeroItem;
 import com.tribalbattle.tribal_battle_api.game.entity.GameReport;
 import com.tribalbattle.tribal_battle_api.game.entity.GameSupport;
 import com.tribalbattle.tribal_battle_api.game.entity.GameTransport;
@@ -37,6 +40,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -68,6 +72,7 @@ public class CommandProcessor {
     private final GameTransportRepository transportRepository;
     private final ObjectMapper objectMapper;
     private final FeatRecorder featRecorder;
+    private final GamePlayerItemRepository itemRepository;
     private final TransactionTemplate transactionTemplate;
     private final ReentrantLock lock = new ReentrantLock();
 
@@ -85,9 +90,11 @@ public class CommandProcessor {
             GameTransportRepository transportRepository,
             ObjectMapper objectMapper,
             FeatRecorder featRecorder,
+            GamePlayerItemRepository itemRepository,
             PlatformTransactionManager transactionManager
     ) {
         this.featRecorder = featRecorder;
+        this.itemRepository = itemRepository;
         this.commandRepository = commandRepository;
         this.supportRepository = supportRepository;
         this.villageRepository = villageRepository;
@@ -103,6 +110,13 @@ public class CommandProcessor {
     /** Loyalty removed by one surviving emissary; replaceable in tests. */
     private java.util.function.IntSupplier emissaryDrop = () -> ThreadLocalRandom.current()
             .nextInt(GameFormulas.EMISSARY_MIN_DROP, GameFormulas.EMISSARY_MAX_DROP + 1);
+
+    /** Roll for finding an item after a won attack; replaceable in tests. */
+    private DoubleSupplier itemRoll = () -> ThreadLocalRandom.current().nextDouble();
+
+    public void setItemRoll(DoubleSupplier itemRoll) {
+        this.itemRoll = itemRoll;
+    }
 
     public void setLuck(DoubleSupplier luck) {
         this.luck = luck;
@@ -227,8 +241,33 @@ public class CommandProcessor {
         int wallBefore = target.level(BuildingType.PALISADE);
         double luckValue = luck.getAsDouble();
         Map<UnitType, Integer> attackers = command.getUnits();
+        // Heroes bring their items into the battle they fight in.
+        HeroItem attackerItem = attackers.getOrDefault(UnitType.HERO, 0) > 0 ? heroItemOf(origin.getPlayerId()) : null;
+        List<HeroItem> defenderItems = new ArrayList<>();
+        if (target.unitCount(UnitType.HERO) > 0) {
+            addIfPresent(defenderItems, heroItemOf(target.getPlayerId()));
+        }
+        for (GameSupport support : supports) {
+            if (support.getUnits().getOrDefault(UnitType.HERO, 0) > 0) {
+                villageRepository.findById(support.getOriginVillageId())
+                        .ifPresent(owner -> addIfPresent(defenderItems, heroItemOf(owner.getPlayerId())));
+            }
+        }
+        Map<UnitType, Double> unitAttack = new EnumMap<>(UnitType.class);
+        if (attackerItem != null && attackerItem.attack() > 0) {
+            unitAttack.put(attackerItem.unit(), attackerItem.attack());
+        }
+        Map<UnitType, Double> unitDefense = new EnumMap<>(UnitType.class);
+        defenderItems.forEach(item -> {
+            if (item.defense() > 0) {
+                unitDefense.merge(item.unit(), item.defense(), Math::max);
+            }
+        });
+        double ramFactor = attackerItem != null && attackerItem.unit() == UnitType.RAM ? attackerItem.siege() : 1;
+        double trebuchetFactor = attackerItem != null && attackerItem.unit() == UnitType.TREBUCHET ? attackerItem.siege() : 1;
         CombatResolver.Outcome outcome = CombatResolver.resolve(attackers, defenders, wallBefore, luckValue,
-                VillageEngine.attackBonus(origin), VillageEngine.defenseBonus(target));
+                new CombatResolver.Modifiers(VillageEngine.attackBonus(origin), VillageEngine.defenseBonus(target),
+                        unitAttack, unitDefense, ramFactor));
 
         // Attacker losses
         Map<UnitType, Integer> attackerLost = CombatResolver.losses(attackers, outcome.attackerLossRatio(), outcome.scoutsLost());
@@ -265,7 +304,7 @@ public class CommandProcessor {
         String damagedBuilding = null;
         int damagedFrom = 0;
         int damagedTo = 0;
-        int survivingTrebuchets = survivors.getOrDefault(UnitType.TREBUCHET, 0);
+        int survivingTrebuchets = (int) Math.round(survivors.getOrDefault(UnitType.TREBUCHET, 0) * trebuchetFactor);
         if (outcome.attackerWon() && outcome.battle() && survivingTrebuchets > 0) {
             BuildingType aim = command.getTrebuchetTarget() == null ? BuildingType.HALL : command.getTrebuchetTarget();
             int level = target.level(aim);
@@ -314,6 +353,13 @@ public class CommandProcessor {
             loyaltyAfter = (int) Math.floor(loyalty);
         }
         VillageEngine.refreshPoints(target);
+
+        // A hero who wins may find an item.
+        HeroItem itemFound = null;
+        if (outcome.battle() && outcome.attackerWon() && survivors.getOrDefault(UnitType.HERO, 0) > 0
+                && origin.getPlayerId() != null) {
+            itemFound = findItem(origin.getPlayerId(), at);
+        }
 
         // Survivors walk home with the loot
         if (!survivors.isEmpty()) {
@@ -369,7 +415,10 @@ public class CommandProcessor {
                     new BattleReport(attackerRef, defenderRef, outcome.attackerWon(), luckValue, attackerLine,
                             attackerSawDefenders ? defenderLine : null, wallBefore, outcome.wallAfter(),
                             damagedBuilding, damagedFrom, damagedTo, lootLine, scouted,
-                            loyaltyBefore, loyaltyAfter, conquered));
+                            loyaltyBefore, loyaltyAfter, conquered,
+                            attackerItem == null ? null : attackerItem.name(),
+                            attackerSawDefenders ? itemNames(defenderItems) : List.of(),
+                            itemFound == null ? null : itemFound.name()));
         }
         UUID defenderPlayer = defenderBefore.playerId();
         if (defenderPlayer != null && (!scoutOnly || outcome.scoutsLost() > 0)) {
@@ -381,8 +430,46 @@ public class CommandProcessor {
                             attackerLost.isEmpty() && outcome.attackerWon() ? null : attackerLine,
                             defenderLine, wallBefore, outcome.wallAfter(),
                             damagedBuilding, damagedFrom, damagedTo, lootLine, null,
-                            loyaltyBefore, loyaltyAfter, conquered));
+                            loyaltyBefore, loyaltyAfter, conquered,
+                            attackerLost.isEmpty() && outcome.attackerWon() || attackerItem == null ? null : attackerItem.name(),
+                            itemNames(defenderItems),
+                            null));
         }
+    }
+
+    private HeroItem heroItemOf(UUID playerId) {
+        if (playerId == null) {
+            return null;
+        }
+        return playerRepository.findById(playerId).map(GamePlayer::getHeroItem).orElse(null);
+    }
+
+    private static void addIfPresent(List<HeroItem> items, HeroItem item) {
+        if (item != null) {
+            items.add(item);
+        }
+    }
+
+    private static List<String> itemNames(List<HeroItem> items) {
+        return items.stream().map(Enum::name).toList();
+    }
+
+    /** The first win always brings an item; later ones only sometimes. Never a duplicate. */
+    private HeroItem findItem(UUID playerId, Instant at) {
+        List<GamePlayerItem> owned = itemRepository.findAllByPlayerIdOrderByFoundAtAsc(playerId);
+        if (!owned.isEmpty() && itemRoll.getAsDouble() >= HeroItem.FIND_CHANCE) {
+            return null;
+        }
+        java.util.Set<HeroItem> have = owned.stream().map(GamePlayerItem::getItem)
+                .collect(java.util.stream.Collectors.toSet());
+        List<HeroItem> left = java.util.Arrays.stream(HeroItem.values()).filter(item -> !have.contains(item)).toList();
+        if (left.isEmpty()) {
+            return null;
+        }
+        HeroItem item = left.get(ThreadLocalRandom.current().nextInt(left.size()));
+        itemRepository.save(GamePlayerItem.builder().playerId(playerId).item(item).foundAt(at).build());
+        log.info("Player {} found {}", playerId, item);
+        return item;
     }
 
     /**

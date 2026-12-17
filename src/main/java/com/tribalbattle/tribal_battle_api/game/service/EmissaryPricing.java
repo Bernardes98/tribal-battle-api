@@ -8,7 +8,6 @@ import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -34,17 +33,22 @@ public class EmissaryPricing {
     }
 
     public Standing standing(UUID playerId) {
-        List<GameVillage> villages = villageRepository.findAllByPlayerIdOrderByCreatedAtAsc(playerId);
-        long emissaries = villageRepository.emissariesMarching(playerId)
-                + villageRepository.emissariesSupporting(playerId);
-        for (GameVillage village : villages) {
-            emissaries += village.unitCount(UnitType.EMISSARY);
+        return new Standing(owned(playerId, UnitType.EMISSARY),
+                villageRepository.findAllByPlayerIdOrderByCreatedAtAsc(playerId).size());
+    }
+
+    /** Units of a type the player owns: at home, in training, marching or supporting. */
+    public int owned(UUID playerId, UnitType unit) {
+        long total = villageRepository.unitsMarching(playerId, unit.name())
+                + villageRepository.unitsSupporting(playerId, unit.name());
+        for (GameVillage village : villageRepository.findAllByPlayerIdOrderByCreatedAtAsc(playerId)) {
+            total += village.unitCount(unit);
             for (RecruitOrder order : village.getRecruitOrders()) {
-                if (order.getUnit() == UnitType.EMISSARY) {
-                    emissaries += order.remaining();
+                if (order.getUnit() == unit) {
+                    total += order.remaining();
                 }
             }
         }
-        return new Standing((int) emissaries, villages.size());
+        return (int) total;
     }
 }

@@ -55,3 +55,5 @@ databaseChangeLog:
       file: db/changelog/changes/018-feats-achievements-quests.yaml
   - include:
       file: db/changelog/changes/019-research-coins.yaml
+  - include:
+      file: db/changelog/changes/020-hero-items.yaml

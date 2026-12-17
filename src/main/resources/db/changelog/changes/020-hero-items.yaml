@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 020-hero-items
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_player
+            columns:
+              - column: { name: hero_item, type: VARCHAR(30) }
+        - createTable:
+            tableName: game_player_item
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, nullable: false, primaryKeyName: pk_game_player_item } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: item, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: found_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint: { baseTableName: game_player_item, baseColumnNames: player_id, referencedTableName: game_player, referencedColumnNames: id, constraintName: fk_game_player_item_player, onDelete: CASCADE }
+        - addUniqueConstraint: { tableName: game_player_item, columnNames: "player_id, item", constraintName: uk_game_player_item }

@@ -65,6 +65,37 @@ public final class CombatResolver {
             double attackBonus,
             double defenseBonus
     ) {
+        return resolve(attackers, defenders, wallLevel, luck, new Modifiers(attackBonus, defenseBonus, Map.of(), Map.of(), 1));
+    }
+
+    /**
+     * Everything that strengthens one side beyond its troops.
+     *
+     * @param attackBonus  forge upgrade of the attacking village, e.g. 0.10 for +10%
+     * @param defenseBonus forge upgrade of the defending village
+     * @param unitAttack   extra attack per unit type (hero items on the attacking side)
+     * @param unitDefense  extra defense per unit type (hero items among the defenders)
+     * @param ramFactor    multiplier on the strength of the rams
+     */
+    public record Modifiers(
+            double attackBonus,
+            double defenseBonus,
+            Map<UnitType, Double> unitAttack,
+            Map<UnitType, Double> unitDefense,
+            double ramFactor
+    ) {
+        public static final Modifiers NONE = new Modifiers(0, 0, Map.of(), Map.of(), 1);
+    }
+
+    public static Outcome resolve(
+            Map<UnitType, Integer> attackers,
+            Map<UnitType, Integer> defenders,
+            int wallLevel,
+            double luck,
+            Modifiers modifiers
+    ) {
+        double attackBonus = modifiers.attackBonus();
+        double defenseBonus = modifiers.defenseBonus();
         int attackingScouts = attackers.getOrDefault(UnitType.SCOUT, 0);
         int defendingScouts = defenders.getOrDefault(UnitType.SCOUT, 0);
         int scoutsLost = scoutLosses(attackingScouts, defendingScouts);
@@ -76,7 +107,8 @@ public final class CombatResolver {
             if (entry.getKey() == UnitType.SCOUT) {
                 continue;
             }
-            double value = (double) entry.getKey().attack() * entry.getValue();
+            double value = (double) entry.getKey().attack() * entry.getValue()
+                    * (1 + modifiers.unitAttack().getOrDefault(entry.getKey(), 0.0));
             if (entry.getKey().queue() == QueueType.CAVALRY) {
                 cavalryAttack += value;
             } else {
@@ -90,7 +122,7 @@ public final class CombatResolver {
             return new Outcome(false, scoutsSurvived, 0, 0, 0, 0, scoutsLost, scoutsSurvived, wallLevel, wallLevel);
         }
 
-        int rams = attackers.getOrDefault(UnitType.RAM, 0);
+        int rams = (int) Math.round(attackers.getOrDefault(UnitType.RAM, 0) * modifiers.ramFactor());
         int wallDuring = Math.max(0, wallLevel - rams / (2 * (4 + wallLevel)));
 
         double infantryShare = infantryAttack / totalAttack;
@@ -98,7 +130,8 @@ public final class CombatResolver {
         double troopDefense = 0;
         for (Map.Entry<UnitType, Integer> entry : defenders.entrySet()) {
             UnitType unit = entry.getKey();
-            troopDefense += entry.getValue() * (unit.defense() * infantryShare + unit.defenseCavalry() * cavalryShare);
+            troopDefense += entry.getValue() * (unit.defense() * infantryShare + unit.defenseCavalry() * cavalryShare)
+                    * (1 + modifiers.unitDefense().getOrDefault(unit, 0.0));
         }
         troopDefense *= 1 + defenseBonus;
         double defensePower = (BASE_VILLAGE_DEFENSE + WALL_FLAT_DEFENSE * wallDuring + troopDefense)
@@ -118,7 +151,7 @@ public final class CombatResolver {
 
         int wallAfter = wallLevel;
         if (attackerWon && rams > 0) {
-            int survivingRams = rams - (int) Math.round(rams * attackerLossRatio);
+            int survivingRams = rams - (int) Math.round(rams * attackerLossRatio);  // already scaled by the ram factor
             wallAfter = Math.max(0, wallLevel - survivingRams / (2 + wallLevel));
         }
 

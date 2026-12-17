@@ -1,5 +1,8 @@
 package com.tribalbattle.tribal_battle_api.game.entity;
 
+import com.tribalbattle.tribal_battle_api.game.rules.HeroItem;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -37,6 +40,11 @@ public class GamePlayer {
 
     @Column(nullable = false, length = 50)
     private String name;
+
+    /** Item the hero carries, or null. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "hero_item", length = 30)
+    private HeroItem heroItem;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

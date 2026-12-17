@@ -17,7 +17,8 @@ public enum UnitType {
     WARDEN(    "Guardião Montado",   QueueType.CAVALRY,  10,  200, 150, 600,  6, 150, 200,  80,  50,  11,  720),
     RAM(       "Aríete",             QueueType.SIEGE,     1,  300, 200, 200,  5,   2,  20,  50,   0,  30,  600),
     TREBUCHET( "Trabuco",            QueueType.SIEGE,     2,  320, 400, 100,  8, 100, 100,  50,   0,  30,  900),
-    EMISSARY(  "Emissário",          QueueType.COURT,     1, 8000, 9000, 7000, 100, 30, 100, 50, 0, 35, 10800);
+    EMISSARY(  "Emissário",          QueueType.COURT,     1, 8000, 9000, 7000, 100, 30, 100, 50, 0, 35, 10800),
+    HERO(      "Herói",              QueueType.SHRINE,    1,  400,  400,  400,  1, 150, 250, 400, 100, 10,  3600);
 
     private final String label;
     private final QueueType queue;

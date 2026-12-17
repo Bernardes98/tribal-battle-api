@@ -44,7 +44,13 @@ public final class ReportPayloads {
             /** Null when no emissary reached the village. */
             Integer loyaltyBefore,
             Integer loyaltyAfter,
-            boolean conquered
+            boolean conquered,
+            /** Item carried by the attacking hero, or null. */
+            String attackerItem,
+            /** Items carried by heroes among the defenders. */
+            java.util.List<String> defenderItems,
+            /** Item the attacking hero found in this battle, or null. */
+            String itemFound
     ) {
     }
 

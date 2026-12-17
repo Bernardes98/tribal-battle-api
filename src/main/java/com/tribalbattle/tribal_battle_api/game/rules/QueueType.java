@@ -8,7 +8,8 @@ public enum QueueType {
     INFANTRY(BuildingType.BARRACKS),
     CAVALRY(BuildingType.STABLE),
     SIEGE(BuildingType.WORKSHOP),
-    COURT(BuildingType.COURT);
+    COURT(BuildingType.COURT),
+    SHRINE(BuildingType.SHRINE);
 
     private final BuildingType building;
 

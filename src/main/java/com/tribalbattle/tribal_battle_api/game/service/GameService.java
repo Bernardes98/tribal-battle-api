@@ -203,6 +203,14 @@ public class GameService {
         Context context = load(authorizationHeader, villageId);
         GameVillage village = context.village();
         UnitType type = parseUnit(unit);
+        if (type == UnitType.HERO) {
+            if (amount != 1) {
+                throw GameException.badRequest("HERO_ONE", "Convoque um Herói por vez.");
+            }
+            if (emissaryPricing.owned(village.getPlayerId(), UnitType.HERO) > 0) {
+                throw GameException.conflict("HERO_EXISTS", "Você já tem um Herói. Só é possível ter um.");
+            }
+        }
         int coins = 0;
         if (type == UnitType.EMISSARY && amount > 0) {
             coins = emissaryPricing.standing(village.getPlayerId()).coinsFor(amount);
@@ -419,6 +427,7 @@ public class GameService {
         int emissaryCoins = village.getPlayerId() == null
                 ? 0
                 : emissaryPricing.standing(village.getPlayerId()).coinsFor(1);
+        boolean hasHero = village.getPlayerId() != null && emissaryPricing.owned(village.getPlayerId(), UnitType.HERO) > 0;
         List<RecruitOptionResponse> options = Arrays.stream(UnitType.values())
                 .map(unit -> {
                     int level = village.level(unit.building());
@@ -434,7 +443,9 @@ public class GameService {
                             amounts(unit.cost()),
                             unit.population(),
                             GameFormulas.recruitMillisPerUnit(unit, Math.max(1, level), recruitSpeed),
-                            available ? maxRecruitable(village, unit, emissaryCoins) : 0,
+                            !available ? 0
+                                    : unit == UnitType.HERO ? (hasHero ? 0 : Math.min(1, VillageEngine.maxRecruitable(village, unit)))
+                                    : maxRecruitable(village, unit, emissaryCoins),
                             researched,
                             unit == UnitType.EMISSARY ? emissaryCoins : 0
                     );

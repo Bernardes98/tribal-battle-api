@@ -214,7 +214,7 @@ Endpoints novos (prefixo `/api/v1/game`): `GET /villages/{id}/market`,
 - **Medalhas:** 12 medalhas definidas em `Achievement` (primeiro saque, senhor da guerra,
   muralha viva, conquistador, império, mestre de obras...). São conferidas quando o jogador
   consulta o progresso; as novas ficam marcadas até serem vistas.
-- **Missões de início:** 12 missões em `Quest` (evoluir Serraria, Pedreira e Mina, construir o
+- **Missões de início:** 13 missões em `Quest` (evoluir Serraria, Pedreira e Mina, construir o
   Quartel, recrutar lanceiros, primeiro saque, entrar numa tribo...). Concluída, a recompensa é
   resgatada uma vez, na aldeia escolhida, até a capacidade do armazém.
 - **Eventos do mundo:** calendário fixo contado da criação do mundo, em ciclos de 48 h: 24 h de
@@ -253,3 +253,28 @@ Endpoints novos (prefixo `/api/v1/game`): `GET|POST /villages/{id}/research`,
 `DELETE /villages/{id}/research/{orderId}`, `GET /villages/{id}/court`,
 `POST /villages/{id}/court/mint`. `POST /villages/{id}/market/transports` aceita `coins`; a aldeia
 traz `coins` e as opções de recrutamento trazem `researched` e `coinCost`.
+
+## 13. Herói e itens
+
+Sistema simples, de um Herói por jogador, sem níveis nem habilidades:
+
+- **Santuário** (novo edifício, nível único, requer Salão do Clã 3): convoca o **Herói**
+  (400/400/400, 1 de população, 1 h de treino). Só existe um Herói por jogador, contando os que
+  estão em casa, em treino, marchando ou apoiando (`HERO_EXISTS`). Ele luta como uma tropa comum
+  (ataque 150, defesa 250/400) e pode morrer; aí é só convocar outro.
+- **Itens:** 8 itens em `HeroItem`, cada um ligado a uma tropa: Lança de Freixo (Lanceiro), Espada
+  Rúnica (Espadachim), Machado do Saqueador (Saqueador), Arco do Falcão (Arqueiro), Estandarte de
+  Guerra (Cavaleiro), Elmo do Guardião (Guardião Montado) com +10% a +30% de ataque e defesa;
+  Martelo de Cerco (Aríetes com o dobro de dano na Paliçada) e Mira de Bronze (Trabucos com o dobro
+  de dano nos edifícios).
+- **Encontrar itens:** quando o Herói ataca, vence e sobrevive, a primeira vitória sempre traz um
+  item; as seguintes têm 20% de chance. Não há repetidos. Os itens ficam com o jogador
+  (`game_player_item`) mesmo se o Herói cair.
+- **Equipar:** um item por vez (`game_player.hero_item`), trocado só com o Herói em uma aldeia
+  (`HERO_AWAY`). O item vale na batalha em que o Herói está: no ataque para as tropas que vão com
+  ele; na defesa para as tropas da aldeia onde ele está (em casa ou apoiando).
+- Relatórios de batalha trazem `attackerItem`, `defenderItems` e `itemFound`.
+- Nova missão de início: "Um campeão para o clã" (construir o Santuário e convocar o Herói).
+
+Endpoints novos (prefixo `/api/v1/game`): `GET /worlds/{id}/hero` e
+`POST /worlds/{id}/hero/equip` (`{"item": "ASH_SPEAR"}`, ou `null` para guardar o item).
