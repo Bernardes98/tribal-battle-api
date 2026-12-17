@@ -96,7 +96,7 @@ public class OverviewService {
                     VillageEngine.points(village),
                     resources, production,
                     VillageEngine.storageCapacity(village),
-                    new PopulationResponse(VillageEngine.populationUsed(village), VillageEngine.populationCapacity(village)),
+                    PopulationResponse.of(village),
                     (int) Math.floor(village.getLoyalty()),
                     units,
                     buildQueue(village.getBuildOrders()),

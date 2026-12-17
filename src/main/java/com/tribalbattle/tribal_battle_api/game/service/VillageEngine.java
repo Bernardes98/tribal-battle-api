@@ -226,10 +226,7 @@ public final class VillageEngine {
      * (including units still in recruitment).
      */
     public static int populationUsed(GameVillage village) {
-        int used = 0;
-        for (BuildingType building : BuildingType.values()) {
-            used += building.populationAt(queuedLevel(village, building));
-        }
+        int used = populationOfBuildings(village);
         for (Map.Entry<UnitType, Integer> entry : village.getUnits().entrySet()) {
             used += entry.getKey().population() * entry.getValue();
         }
@@ -238,6 +235,15 @@ public final class VillageEngine {
         }
         used += bedsUsed(village);
         return used + (village.getAwayPopulation() == null ? 0 : village.getAwayPopulation());
+    }
+
+    /** Population taken by buildings, counting levels already in the queue. */
+    public static int populationOfBuildings(GameVillage village) {
+        int used = 0;
+        for (BuildingType building : BuildingType.values()) {
+            used += building.populationAt(queuedLevel(village, building));
+        }
+        return used;
     }
 
     // ------------------------------------------------------------ healing house

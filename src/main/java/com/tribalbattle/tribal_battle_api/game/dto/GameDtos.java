@@ -91,7 +91,20 @@ public final class GameDtos {
     ) {
     }
 
-    public record PopulationResponse(int used, int max) {
+    /**
+     * Population of the Farm: what is used out of the maximum, split into buildings (queued levels
+     * included), troops (at home, away and in training) and wounded in the Healing House.
+     */
+    public record PopulationResponse(int used, int max, int buildings, int troops, int wounded) {
+
+        public static PopulationResponse of(com.tribalbattle.tribal_battle_api.game.entity.GameVillage village) {
+            int used = com.tribalbattle.tribal_battle_api.game.service.VillageEngine.populationUsed(village);
+            int buildings = com.tribalbattle.tribal_battle_api.game.service.VillageEngine.populationOfBuildings(village);
+            int wounded = com.tribalbattle.tribal_battle_api.game.service.VillageEngine.bedsUsed(village);
+            return new PopulationResponse(used,
+                    com.tribalbattle.tribal_battle_api.game.service.VillageEngine.populationCapacity(village),
+                    buildings, used - buildings - wounded, wounded);
+        }
     }
 
     public record NextLevelResponse(
@@ -110,8 +123,13 @@ public final class GameDtos {
             int maxLevel,
             Map<String, Integer> missingRequirements,
             NextLevelResponse next,
-            String blocker
+            String blocker,
+            List<EffectResponse> effects
     ) {
+    }
+
+    /** One number a building changes: its value now and after the next upgrade (null at max level). */
+    public record EffectResponse(String key, String label, double current, Double next, String unit) {
     }
 
     public record BuildOrderResponse(

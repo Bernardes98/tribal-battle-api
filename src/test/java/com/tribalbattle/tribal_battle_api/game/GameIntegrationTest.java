@@ -68,7 +68,14 @@ class GameIntegrationTest {
         mockMvc.perform(get("/api/v1/game/villages/" + villageId).header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resources.wood").value(500))
-                .andExpect(jsonPath("$.buildings[0].type").value("HALL"));
+                .andExpect(jsonPath("$.buildings[0].type").value("HALL"))
+                .andExpect(jsonPath("$.buildings[0].effects[0].key").value("BUILD_TIME"))
+                .andExpect(jsonPath("$.buildings[0].effects[0].current").value(95.5))
+                .andExpect(jsonPath("$.buildings[5].effects[0].key").value("POPULATION"))
+                .andExpect(jsonPath("$.buildings[5].effects[0].current").value(220))
+                .andExpect(jsonPath("$.population.troops").value(0))
+                .andExpect(jsonPath("$.population.wounded").value(0))
+                .andExpect(jsonPath("$.population.buildings").value(org.hamcrest.Matchers.greaterThan(0)));
 
         JsonNode afterBuild = json(mockMvc.perform(post("/api/v1/game/villages/" + villageId + "/build")
                         .header(HttpHeaders.AUTHORIZATION, bearer(token))

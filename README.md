@@ -377,3 +377,19 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   edifício e cada tropa ocupa população, e quando a Fazenda enche a mensagem de erro pede "Amplie a
   Fazenda.". A missão do Poço de Argila e a pesquisa de colheita também usam os nomes novos.
 - Não precisa de migração: só os textos mudaram.
+
+## 22. Janela de cada edifício
+
+- Cada edifício em `GET /villages/{id}` traz `effects`, a lista de números que ele muda. Cada efeito
+  traz `key`, `label`, `current`, `next` e `unit`. `current` é o valor no nível atual. `next` é o
+  valor no nível que a próxima evolução alcança, já contando a fila, e vem `null` no nível máximo.
+  - Salão do Clã: tempo de construção, em % do tempo base.
+  - Serraria, Poço de Argila e Mina: produção base por hora, com a velocidade do mundo.
+  - Armazém: capacidade. Fazenda: população máxima. Esconderijo: quanto fica escondido.
+  - Quartel, Estrebaria e Engenharia: tempo de recrutamento, em % do nível 1.
+  - Paliçada: bônus de defesa e defesa básica.
+  - Mercado: mercadores. Casa de Cura: leitos. Torre de Vigia: raio.
+  - Forja, Santuário e Paço Real liberam coisas em vez de mudar um número, então vêm sem efeitos.
+- `population` agora também traz como a população da Fazenda se divide: `buildings` (edifícios,
+  incluindo níveis na fila), `troops` (em casa, fora e em treino) e `wounded` (feridos na Casa de
+  Cura).

@@ -4,6 +4,8 @@ import com.tribalbattle.tribal_battle_api.auth.entity.AppUser;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildOrderResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingDefinition;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.EffectResponse;
+import com.tribalbattle.tribal_battle_api.game.rules.BuildingEffects;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.GameConfigResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.HospitalResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WoundedResponse;
@@ -427,7 +429,10 @@ public class GameService {
                             building.maxLevel(),
                             names(VillageEngine.missingRequirements(village, building)),
                             next,
-                            VillageEngine.upgradeBlocker(village, building)
+                            VillageEngine.upgradeBlocker(village, building),
+                            BuildingEffects.of(building, village.level(building), nextLevel, context.world().getSpeed()).stream()
+                                    .map(e -> new EffectResponse(e.key(), e.label(), e.current(), e.next(), e.unit()))
+                                    .toList()
                     );
                 })
                 .toList();
@@ -510,10 +515,7 @@ public class GameService {
                 GameFormulas.hiddenCapacity(village.level(BuildingType.HIDEOUT)),
                 (int) Math.floor(village.getLoyalty()),
                 village.coinCount(),
-                new PopulationResponse(
-                        VillageEngine.populationUsed(village),
-                        VillageEngine.populationCapacity(village)
-                ),
+                PopulationResponse.of(village),
                 buildings,
                 buildQueue,
                 units,
