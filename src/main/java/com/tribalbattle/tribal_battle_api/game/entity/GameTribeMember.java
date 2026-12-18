@@ -55,6 +55,10 @@ public class GameTribeMember {
     @Column(nullable = false)
     private long donated = 0;
 
+    /** The cargo the founder gave this member, if any. */
+    @Column(name = "cargo_id")
+    private UUID cargoId;
+
     public boolean canManage() {
         return role == Role.FOUNDER || role == Role.LEADER;
     }

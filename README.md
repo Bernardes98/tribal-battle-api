@@ -969,3 +969,24 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
   - `tribes`: as tribos com aldeias, da maior para a menor em pontos, com aldeias, pontos e a relação vista da sua tribo (`MINE`, `ALLY`, `NAP`, `ENEMY` ou `null`);
   - `villages`: cada aldeia de jogador como `{ x, y, tribe }`, em que `tribe` é a posição da tribo na lista, ou `-1` para jogador sem tribo. As aldeias bárbaras ficam de fora.
 - As cores das tribos não ficam no servidor. O front calcula cada cor a partir do id da tribo, então ela é a mesma para todos os jogadores.
+
+## 56. Cargos com permissões
+
+- Além de fundador, líder e membro, a tribo tem **cargos**. Cada cargo tem um nome e uma lista de permissões (`rules/TribePermission`):
+  - `DESCRIPTION`: editar a descrição;
+  - `RECRUIT`: convidar jogadores, retirar convites, abrir ou fechar a tribo e responder candidaturas;
+  - `DIPLOMACY`: mudar a diplomacia;
+  - `FORUM`: apagar tópicos do fórum de outros membros;
+  - `TREASURY`: subir habilidades com o tesouro;
+  - `CIRCULAR`: enviar circulares;
+  - `SUPPORT`: fechar pedidos de apoio de outros membros.
+- O fundador e os líderes continuam podendo tudo. Expulsar membros, mudar o posto (membro/líder/fundador) e dissolver a tribo continuam com eles.
+- O componente `TribePermissions` decide o que cada membro pode fazer, e substituiu as checagens de "é líder" em `TribeService`, `TribeApplicationService`, `TribeSkillService`, `MessageService` e `SupportRequestService`. Quando falta permissão, a resposta continua `409 TRIBE_NOT_LEADER`, agora com a mensagem "Seu cargo não permite …".
+- `TribeResponse` ganhou `permissions` (o que quem está vendo pode fazer) e cada membro ganhou `cargo` (`{ id, name }` ou `null`). Os convites e o número de candidaturas aparecem para quem tem `RECRUIT`.
+- Endpoints (migração `052-tribe-cargos`: tabela `game_tribe_cargo`, colunas `game_tribe.cargos_seeded` e `game_tribe_member.cargo_id`):
+  - `GET /api/v1/game/tribes/{tribeId}/cargos`: os cargos com o número de membros, o catálogo de permissões e `canEdit`. Na primeira visita cria os cargos sugeridos: Diplomata, Recrutador, Moderador do fórum e Tesoureiro;
+  - `POST /api/v1/game/tribes/{tribeId}/cargos`, `PUT /api/v1/game/cargos/{cargoId}` e `DELETE /api/v1/game/cargos/{cargoId}`: criar, editar e remover cargos (`{ name, permissions }`, até 10 cargos e 30 letras no nome);
+  - `PUT /api/v1/game/tribes/{tribeId}/members/{playerId}/cargo` com `{ cargoId }`, ou `null` para tirar o cargo.
+- Só o fundador mexe nos cargos (`TRIBE_FOUNDER_ONLY`). Erros: `TRIBE_CARGO_NAME`, `TRIBE_CARGO_EXISTS`, `TRIBE_CARGO_LIMIT`, `TRIBE_CARGO_PERMISSION`, `TRIBE_CARGO_NOT_FOUND`.
+- Criar, renomear, mudar ou remover um cargo fica no Histórico da tribo. Dar ou tirar um cargo também aparece no chat da tribo, como "Ana recebeu o cargo Diplomata de Bruno.".
+- Teste: `TribeCargoIntegrationTest`.

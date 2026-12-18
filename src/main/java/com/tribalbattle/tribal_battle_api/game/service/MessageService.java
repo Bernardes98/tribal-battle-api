@@ -61,6 +61,7 @@ public class MessageService {
     private final GameForumTopicRepository topicRepository;
     private final GameForumPostRepository postRepository;
     private final com.tribalbattle.tribal_battle_api.game.repository.GamePlayerBlockRepository blockRepository;
+    private final TribePermissions permissions;
 
     // ------------------------------------------------------------ messages
 
@@ -148,9 +149,7 @@ public class MessageService {
     @Transactional
     public ThreadResponse circular(String authorizationHeader, UUID tribeId, String subject, String body) {
         ForumMember member = forumMember(authorizationHeader, tribeId);
-        if (!member.member().canManage()) {
-            throw GameException.conflict("TRIBE_NOT_LEADER", "Só o fundador e os líderes enviam circulares.");
-        }
+        permissions.require(member.member(), com.tribalbattle.tribal_battle_api.game.rules.TribePermission.CIRCULAR);
         UUID me = member.player().getId();
         List<UUID> others = memberRepository.findAllByTribeId(tribeId).stream()
                 .map(GameTribeMember::getPlayerId)
@@ -356,8 +355,8 @@ public class MessageService {
                 .orElseThrow(() -> GameException.notFound("TOPIC_NOT_FOUND", "Tópico não encontrado."));
     }
 
-    private static boolean canDelete(GameForumTopic topic, ForumMember member) {
-        return member.member().canManage() || topic.getAuthorPlayerId().equals(member.player().getId());
+    private boolean canDelete(GameForumTopic topic, ForumMember member) {
+        return permissions.has(member.member(), com.tribalbattle.tribal_battle_api.game.rules.TribePermission.FORUM) || topic.getAuthorPlayerId().equals(member.player().getId());
     }
 
     private ThreadResponse threadOf(GameMessageThread thread, UUID viewerId) {

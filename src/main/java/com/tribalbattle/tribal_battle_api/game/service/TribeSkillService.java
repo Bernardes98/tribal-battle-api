@@ -42,6 +42,7 @@ public class TribeSkillService {
     private final TribeBonusSync bonusSync;
     private final TribeChatLog tribeChat;
     private final TribeHistory history;
+    private final TribePermissions permissions;
 
     @Transactional(readOnly = true)
     public TribeSkillsResponse skills(String authorizationHeader, UUID tribeId) {
@@ -85,9 +86,7 @@ public class TribeSkillService {
         GameAccess.requireOpen(world);
         GamePlayer me = access.requirePlayer(user, tribe.getWorldId());
         GameTribeMember member = membership(me, tribe);
-        if (!member.canManage()) {
-            throw GameException.conflict("TRIBE_NOT_LEADER", "Apenas líderes podem fazer isso.");
-        }
+        permissions.require(member, com.tribalbattle.tribal_battle_api.game.rules.TribePermission.TREASURY);
         TribeSkill skill;
         try {
             skill = TribeSkill.valueOf(skillName.trim().toUpperCase(Locale.ROOT));
@@ -150,7 +149,7 @@ public class TribeSkillService {
                 .map(m -> new DonorResponse(m.getPlayerId(), players.get(m.getPlayerId()).getName(), m.getDonated(),
                         m.getPlayerId().equals(viewer.getPlayerId())))
                 .toList();
-        return new TribeSkillsResponse(tribe.getId(), tribe.getTreasury(), viewer.canManage(), skills, donors);
+        return new TribeSkillsResponse(tribe.getId(), tribe.getTreasury(), permissions.has(viewer, com.tribalbattle.tribal_battle_api.game.rules.TribePermission.TREASURY), skills, donors);
     }
 
     private GameTribeMember membership(GamePlayer player, GameTribe tribe) {

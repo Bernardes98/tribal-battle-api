@@ -61,6 +61,7 @@ public class SupportRequestService {
     private final GameSupportRepository supportRepository;
     private final TribeService tribeService;
     private final TribeChatLog tribeChat;
+    private final TribePermissions permissions;
 
     @Transactional
     public SupportRequestsResponse list(String authorizationHeader, UUID worldId) {
@@ -118,8 +119,8 @@ public class SupportRequestService {
         GameTribeMember member = memberRepository.findById(me.getId())
                 .filter(m -> m.getTribeId().equals(request.getTribeId()))
                 .orElseThrow(SupportRequestService::notFound);
-        if (!request.getPlayerId().equals(me.getId()) && !member.canManage()) {
-            throw GameException.conflict("SUPPORT_REQUEST_NOT_YOURS", "Só o dono da aldeia ou um líder pode fechar o pedido.");
+        if (!request.getPlayerId().equals(me.getId()) && !permissions.has(member, com.tribalbattle.tribal_battle_api.game.rules.TribePermission.SUPPORT)) {
+            throw GameException.conflict("SUPPORT_REQUEST_NOT_YOURS", "Só o dono da aldeia ou quem tem permissão pode fechar o pedido.");
         }
         request.setStatus(Status.CLOSED);
         request.setClosedBy(me.getName());
@@ -156,6 +157,7 @@ public class SupportRequestService {
                 .collect(Collectors.toMap(GamePlayer::getId, Function.identity()));
         Map<UUID, TribeService.PlayerAffiliation> tribes = tribeService.affiliations(me, playerIds);
 
+        boolean canCloseOthers = permissions.has(member, com.tribalbattle.tribal_battle_api.game.rules.TribePermission.SUPPORT);
         List<SupportRequestResponse> result = new ArrayList<>();
         for (GameSupportRequest request : open) {
             GameVillage village = villages.get(request.getVillageId());
@@ -204,7 +206,7 @@ public class SupportRequestService {
                     owner == null ? "?" : owner.getName(),
                     new RequestVillage(village.getId(), village.getName(), village.getX(), village.getY()),
                     request.getNote(), request.getCreatedAt(), incoming, shown, stationed, coming, mine,
-                    mine || member.canManage()));
+                    mine || canCloseOthers));
         }
         // The most urgent first: the next attack to land, then the oldest request.
         result.sort((a, b) -> {

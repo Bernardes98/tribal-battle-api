@@ -51,6 +51,7 @@ public class TribeApplicationService {
     private final GameTribeApplicationRepository applicationRepository;
     private final GameVillageRepository villageRepository;
     private final TribeHistory history;
+    private final TribePermissions permissions;
 
     // -------------------------------------------------------------- leaders
 
@@ -163,9 +164,7 @@ public class TribeApplicationService {
         GameTribeMember member = memberRepository.findById(me.getId())
                 .filter(m -> m.getTribeId().equals(tribeId))
                 .orElseThrow(() -> GameException.notFound("TRIBE_NOT_MEMBER", "Você não é membro desta tribo."));
-        if (!member.canManage()) {
-            throw GameException.conflict("TRIBE_NOT_LEADER", "Apenas líderes podem fazer isso.");
-        }
+        permissions.require(member, com.tribalbattle.tribal_battle_api.game.rules.TribePermission.RECRUIT);
         return new Leader(me, tribe);
     }
 

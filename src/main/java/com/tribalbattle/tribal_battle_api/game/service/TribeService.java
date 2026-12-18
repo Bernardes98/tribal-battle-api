@@ -5,6 +5,9 @@ import com.tribalbattle.tribal_battle_api.game.dto.ProfileDtos;
 import com.tribalbattle.tribal_battle_api.game.rules.Achievement;
 import com.tribalbattle.tribal_battle_api.game.rules.Crest;
 import com.tribalbattle.tribal_battle_api.game.rules.Continent;
+import com.tribalbattle.tribal_battle_api.game.rules.TribePermission;
+import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.CargoRef;
+import com.tribalbattle.tribal_battle_api.game.entity.GameTribeCargo;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.CreateTribeRequest;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.InviteResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.MemberResponse;
@@ -73,6 +76,8 @@ public class TribeService {
     private final ConquestService conquests;
     private final com.tribalbattle.tribal_battle_api.game.repository.GameTribeApplicationRepository applicationRepository;
     private final com.tribalbattle.tribal_battle_api.game.repository.GamePlayerBlockRepository blockRepository;
+    private final TribePermissions permissions;
+    private final com.tribalbattle.tribal_battle_api.game.repository.GameTribeCargoRepository cargoRepository;
 
     // ------------------------------------------------------------- my tribe
 
@@ -128,7 +133,7 @@ public class TribeService {
 
     @Transactional
     public TribeResponse updateDescription(String authorizationHeader, UUID tribeId, String description) {
-        Manager manager = manager(authorizationHeader, tribeId);
+        Manager manager = member(authorizationHeader, tribeId, TribePermission.DESCRIPTION);
         manager.tribe().setDescription(description == null ? "" : description.trim());
         return tribe(tribeId, manager.player());
     }
@@ -183,7 +188,7 @@ public class TribeService {
 
     @Transactional
     public InviteResponse invite(String authorizationHeader, UUID tribeId, String playerName) {
-        Manager manager = manager(authorizationHeader, tribeId);
+        Manager manager = member(authorizationHeader, tribeId, TribePermission.RECRUIT);
         GamePlayer invitee = playerRepository.findByWorldIdAndNameIgnoreCase(manager.tribe().getWorldId(), playerName.trim())
                 .orElseThrow(() -> GameException.notFound("PLAYER_NOT_FOUND", "Jogador não encontrado."));
         if (memberRepository.findById(invitee.getId()).map(m -> m.getTribeId().equals(tribeId)).orElse(false)) {
@@ -264,7 +269,7 @@ public class TribeService {
         GameTribe tribe = requireTribe(invite.getTribeId());
         GamePlayer me = me(authorizationHeader, tribe.getWorldId());
         boolean manager = memberRepository.findById(me.getId())
-                .filter(m -> m.getTribeId().equals(tribe.getId()) && m.canManage())
+                .filter(m -> m.getTribeId().equals(tribe.getId()) && permissions.has(m, TribePermission.RECRUIT))
                 .isPresent();
         if (!invite.getPlayerId().equals(me.getId()) && !manager) {
             throw GameException.notFound("INVITE_NOT_FOUND", "Convite não encontrado.");
@@ -333,7 +338,7 @@ public class TribeService {
 
     @Transactional
     public TribeResponse setRelation(String authorizationHeader, UUID tribeId, UUID otherTribeId, String type) {
-        Manager manager = manager(authorizationHeader, tribeId);
+        Manager manager = member(authorizationHeader, tribeId, TribePermission.DIPLOMACY);
         GameTribe other = requireTribe(otherTribeId);
         if (other.getId().equals(tribeId) || !other.getWorldId().equals(manager.tribe().getWorldId())) {
             throw GameException.badRequest("TRIBE_INVALID_RELATION", "Relação inválida.");
@@ -571,6 +576,17 @@ public class TribeService {
         return new Manager(me, tribe, member);
     }
 
+    /** A member whose cargo (or leadership) allows {@code permission}. */
+    private Manager member(String authorizationHeader, UUID tribeId, TribePermission permission) {
+        GameTribe tribe = requireTribe(tribeId);
+        GamePlayer me = me(authorizationHeader, tribe.getWorldId());
+        GameTribeMember member = memberRepository.findById(me.getId())
+                .filter(m -> m.getTribeId().equals(tribeId))
+                .orElseThrow(() -> GameException.notFound("TRIBE_NOT_MEMBER", "Você não é membro desta tribo."));
+        permissions.require(member, permission);
+        return new Manager(me, tribe, member);
+    }
+
     private GameTribeMember memberOf(UUID tribeId, UUID playerId) {
         return memberRepository.findById(playerId)
                 .filter(m -> m.getTribeId().equals(tribeId))
@@ -620,6 +636,8 @@ public class TribeService {
                 .stream().collect(Collectors.toMap(GamePlayer::getId, Function.identity()));
         Map<UUID, PlayerScore> scores = villageRepository.playerScores(tribe.getWorldId()).stream()
                 .collect(Collectors.toMap(PlayerScore::getPlayerId, Function.identity()));
+        Map<UUID, GameTribeCargo> cargos = cargoRepository.findAllByTribeIdOrderByCreatedAtAscNameAsc(tribeId).stream()
+                .collect(Collectors.toMap(GameTribeCargo::getId, Function.identity()));
 
         List<MemberResponse> memberList = members.stream()
                 .map(member -> {
@@ -632,14 +650,19 @@ public class TribeService {
                             score == null ? 0 : score.getVillages(),
                             member.getJoinedAt(),
                             crestOf(players.get(member.getPlayerId())),
-                            Achievement.titleOf(players.get(member.getPlayerId()).getTitle())
+                            Achievement.titleOf(players.get(member.getPlayerId()).getTitle()),
+                            member.getCargoId() == null || !cargos.containsKey(member.getCargoId()) ? null
+                                    : new CargoRef(member.getCargoId(), cargos.get(member.getCargoId()).getName())
                     );
                 })
                 .sorted(Comparator.comparingLong(MemberResponse::points).reversed())
                 .toList();
 
         boolean isMember = members.stream().anyMatch(m -> m.getPlayerId().equals(viewer.getId()));
-        boolean canManage = members.stream().anyMatch(m -> m.getPlayerId().equals(viewer.getId()) && m.canManage());
+        GameTribeMember viewerMember = members.stream().filter(m -> m.getPlayerId().equals(viewer.getId())).findFirst().orElse(null);
+        boolean canManage = viewerMember != null && viewerMember.canManage();
+        java.util.Set<TribePermission> granted = permissions.of(viewerMember);
+        boolean canRecruit = granted.contains(TribePermission.RECRUIT);
 
         List<RelationResponse> relations = List.of();
         List<InviteResponse> invites = List.of();
@@ -654,7 +677,7 @@ public class TribeService {
                     })
                     .toList();
         }
-        if (canManage) {
+        if (canRecruit) {
             invites = inviteRepository.findAllByTribeId(tribeId).stream()
                     .map(invite -> toInvite(invite, playerRepository.findById(invite.getPlayerId()).orElseThrow()))
                     .toList();
@@ -672,8 +695,9 @@ public class TribeService {
                 canManage,
                 tribe.isRecruiting(),
                 tribe.getRecruitText(),
-                canManage ? applicationRepository.countByTribeIdAndStatus(tribeId,
-                        com.tribalbattle.tribal_battle_api.game.entity.GameTribeApplication.Status.PENDING) : 0
+                canRecruit ? applicationRepository.countByTribeIdAndStatus(tribeId,
+                        com.tribalbattle.tribal_battle_api.game.entity.GameTribeApplication.Status.PENDING) : 0,
+                granted.stream().map(Enum::name).toList()
         );
     }
 

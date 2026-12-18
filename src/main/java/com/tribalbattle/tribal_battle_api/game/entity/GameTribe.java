@@ -63,6 +63,11 @@ public class GameTribe {
     @Column(nullable = false)
     private boolean recruiting = false;
 
+    /** Whether the suggested cargos were created for this tribe already. */
+    @Builder.Default
+    @Column(name = "cargos_seeded", nullable = false)
+    private boolean cargosSeeded = false;
+
     /** What the tribe is looking for, shown to applicants. */
     @Column(name = "recruit_text", length = 300)
     private String recruitText;

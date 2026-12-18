@@ -36,7 +36,11 @@ public final class TribeDtos {
     }
 
     public record MemberResponse(UUID playerId, String name, String role, long points, long villages, Instant joinedAt,
-                                 ProfileDtos.CrestDto crest, String title) {
+                                 ProfileDtos.CrestDto crest, String title, CargoRef cargo) {
+    }
+
+    /** The cargo a member holds, if any. */
+    public record CargoRef(UUID id, String name) {
     }
 
     public record RelationResponse(TribeRef tribe, String type) {
@@ -62,7 +66,9 @@ public final class TribeDtos {
             boolean recruiting,
             String recruitText,
             /** Leaders only: applications waiting for an answer. */
-            long pendingApplications
+            long pendingApplications,
+            /** What the viewer may do in this tribe (TribePermission names); empty for outsiders. */
+            List<String> permissions
     ) {
     }
 

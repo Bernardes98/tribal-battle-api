@@ -119,3 +119,5 @@ databaseChangeLog:
       file: db/changelog/changes/050-tribe-history.yaml
   - include:
       file: db/changelog/changes/051-support-requests.yaml
+  - include:
+      file: db/changelog/changes/052-tribe-cargos.yaml
