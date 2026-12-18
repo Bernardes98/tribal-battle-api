@@ -81,3 +81,5 @@ databaseChangeLog:
       file: db/changelog/changes/031-expeditions.yaml
   - include:
       file: db/changelog/changes/032-points-history.yaml
+  - include:
+      file: db/changelog/changes/033-village-groups.yaml

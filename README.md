@@ -625,3 +625,23 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
     - `defense`: atacantes derrotados nas aldeias do jogador;
     - `loot`: recursos saqueados;
     - `conquests`: aldeias conquistadas.
+
+## 34. Grupos de aldeias
+
+- A migração `033-village-groups` cria duas tabelas:
+  - `game_village_group`: nome e cor de cada grupo;
+  - `game_village_group_village`: as aldeias de cada grupo.
+- Os endpoints ficam em `/api/v1/game/worlds/{worldId}/village-groups`:
+  - `GET` lista os grupos por nome. Devolve `{ groups, colors, max }`.
+  - `POST` cria um grupo com `{ name, color?, villageIds? }` e responde 201.
+  - `PUT /{id}` muda só o que vier no corpo. `villageIds`, quando vem, substitui as aldeias do grupo.
+  - `DELETE /{id}` apaga o grupo. As aldeias continuam do jogador.
+- Regras:
+  - no máximo 20 grupos por jogador;
+  - nome de 1 a 20 letras, sem repetir (maiúsculas e minúsculas contam como iguais);
+  - as cores são as mesmas dos marcadores do mapa;
+  - só entram aldeias do próprio jogador.
+- Erros: `GROUP_LIMIT`, `GROUP_BAD_NAME`, `GROUP_NAME_TAKEN`, `GROUP_BAD_COLOR`,
+  `GROUP_NOT_YOUR_VILLAGE` e `GROUP_NOT_FOUND`.
+- Uma aldeia pode estar em vários grupos. Quando o jogador perde a aldeia, ela some dos grupos dele.
+  As aldeias saem na ordem em que foram fundadas.
