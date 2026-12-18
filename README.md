@@ -595,3 +595,16 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
     limite do Armazém.
 - Erros: `EXPEDITION_BUSY` (já há uma fora), `EXPEDITION_BAD_SLOT`, `EXPEDITION_NONE` (nada para
   coletar), `EXPEDITION_NOT_READY` (ainda não voltou), e `WORLD_ENDED` com o mundo encerrado.
+
+## 32. Ataques à tribo
+
+- `GET /api/v1/game/worlds/{worldId}/tribe-incoming` devolve `{ inTribe, attacks }`: todos os ataques
+  a caminho das aldeias dos membros da tribo, do que chega primeiro ao último (até 200).
+- Cada ataque vem no mesmo formato dos movimentos da Praça (`CommandResponse`), visto pela aldeia
+  atacada:
+  - as tropas ficam escondidas (`units: null`);
+  - a Torre de Vigia da aldeia atacada revela a unidade mais lenta (`slowestUnit`) quando o ataque
+    entra no alcance dela.
+- Apoios e retornos não entram. Quem não tem tribo recebe `inTribe: false` e a lista vazia.
+- O planejador de chegada da Praça é só do cliente: ele usa a duração da viagem de
+  `GET /villages/{id}/commands/preview` para dizer a hora de enviar.

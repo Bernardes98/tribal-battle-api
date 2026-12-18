@@ -239,6 +239,10 @@ public final class GameDtos {
     public record VillageRefResponse(UUID id, String name, int x, int y, String playerName) {
     }
 
+    /** Attacks coming at the villages of your tribe, soonest first. */
+    public record TribeIncomingResponse(boolean inTribe, List<CommandResponse> attacks) {
+    }
+
     public record CommandResponse(
             UUID id,
             String type,

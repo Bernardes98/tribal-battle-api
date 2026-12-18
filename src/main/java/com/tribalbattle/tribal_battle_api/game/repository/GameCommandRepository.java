@@ -16,4 +16,7 @@ public interface GameCommandRepository extends JpaRepository<GameCommand, UUID> 
 
     List<GameCommand> findByOriginVillageIdInOrTargetVillageIdIn(
             java.util.Collection<UUID> originVillageIds, java.util.Collection<UUID> targetVillageIds);
+
+    List<GameCommand> findByTargetVillageIdInAndTypeOrderByArrivesAtAsc(
+            java.util.Collection<UUID> targetVillageIds, com.tribalbattle.tribal_battle_api.game.rules.CommandType type, Pageable pageable);
 }

@@ -5,6 +5,9 @@ import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.CommandResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.MapResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.MapVillage;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.MovementsResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.TribeIncomingResponse;
+import com.tribalbattle.tribal_battle_api.game.entity.GameTribeMember;
+import com.tribalbattle.tribal_battle_api.game.repository.GameTribeMemberRepository;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportListResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportSummary;
@@ -68,6 +71,7 @@ public class WarService {
     private final GameReportRepository reportRepository;
     private final ObjectMapper objectMapper;
     private final TribeService tribeService;
+    private final GameTribeMemberRepository memberRepository;
 
     // ----------------------------------------------------------------- map
 
@@ -315,6 +319,31 @@ public class WarService {
                 here.stream().map(support -> toSupport(support, villages, players)).toList(),
                 away.stream().map(support -> toSupport(support, villages, players)).toList()
         );
+    }
+
+    /** Every attack coming at a village of your tribe: who is hit, from where and when. */
+    @Transactional(readOnly = true)
+    public TribeIncomingResponse tribeIncoming(String authorizationHeader, UUID worldId) {
+        AppUser user = access.requireUser(authorizationHeader);
+        GamePlayer me = access.requirePlayer(user, worldId);
+        GameTribeMember member = memberRepository.findById(me.getId()).orElse(null);
+        if (member == null) {
+            return new TribeIncomingResponse(false, List.of());
+        }
+        List<UUID> memberIds = memberRepository.findAllByTribeId(member.getTribeId()).stream()
+                .map(GameTribeMember::getPlayerId).toList();
+        List<UUID> villageIds = villageRepository.findAllByPlayerIdIn(memberIds).stream().map(GameVillage::getId).toList();
+        if (villageIds.isEmpty()) {
+            return new TribeIncomingResponse(true, List.of());
+        }
+        List<GameCommand> attacks = commandRepository.findByTargetVillageIdInAndTypeOrderByArrivesAtAsc(
+                villageIds, CommandType.ATTACK, PageRequest.of(0, 200));
+        Map<UUID, GameVillage> villages = villagesOf(attacks);
+        Map<UUID, GamePlayer> players = players(villages.values());
+        Instant now = access.now();
+        return new TribeIncomingResponse(true, attacks.stream()
+                .map(command -> toCommand(command, command.getTargetVillageId(), villages, players, now))
+                .toList());
     }
 
     // ------------------------------------------------------------- reports

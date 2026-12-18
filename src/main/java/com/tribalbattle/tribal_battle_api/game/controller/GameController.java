@@ -155,6 +155,15 @@ public class GameController {
         return war.map(authorization, worldId, x, y, radius);
     }
 
+    @GetMapping("/worlds/{worldId}/tribe-incoming")
+    @Operation(summary = "Attacks coming at the villages of your tribe")
+    public com.tribalbattle.tribal_battle_api.game.dto.GameDtos.TribeIncomingResponse tribeIncoming(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID worldId
+    ) {
+        return war.tribeIncoming(authorization, worldId);
+    }
+
     @GetMapping("/worlds/{worldId}/reports")
     @Operation(summary = "Latest reports of the player")
     public ReportListResponse reports(

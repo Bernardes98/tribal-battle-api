@@ -53,6 +53,8 @@ public interface GameVillageRepository extends JpaRepository<GameVillage, UUID> 
 
     List<GameVillage> findAllByPlayerIdOrderByCreatedAtAsc(UUID playerId);
 
+    List<GameVillage> findAllByPlayerIdIn(java.util.Collection<UUID> playerIds);
+
     boolean existsByWorldIdAndXAndY(UUID worldId, Integer x, Integer y);
 
     List<GameVillage> findAllByWorldIdAndXBetweenAndYBetween(
