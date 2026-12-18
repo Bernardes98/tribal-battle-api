@@ -1,0 +1,45 @@
+databaseChangeLog:
+  - changeSet:
+      id: 051-support-requests
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_support_request
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_support_request } }
+              - column: { name: tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: note, type: VARCHAR(200) }
+              - column: { name: status, type: VARCHAR(12), constraints: { nullable: false } }
+              - column: { name: closed_by, type: VARCHAR(60) }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: closed_at, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: last_attack_at, type: TIMESTAMP WITH TIME ZONE }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_support_request_tribe
+            baseTableName: game_support_request
+            baseColumnNames: tribe_id
+            referencedTableName: game_tribe
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            constraintName: fk_game_support_request_player
+            baseTableName: game_support_request
+            baseColumnNames: player_id
+            referencedTableName: game_player
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            constraintName: fk_game_support_request_village
+            baseTableName: game_support_request
+            baseColumnNames: village_id
+            referencedTableName: game_village
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: game_support_request
+            indexName: idx_game_support_request_tribe
+            columns:
+              - column: { name: tribe_id }
+              - column: { name: status }

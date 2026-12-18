@@ -942,3 +942,23 @@ O mapa é dividido em continentes de 100 × 100 campos. O nome vem da dezena de 
   - `topPlayer`: o maior jogador do continente;
   - `mine` (você tem aldeia lá) e `myTribeShare` (a parte da sua tribo).
   - `myContinent` é o continente da sua primeira aldeia.
+
+## 54. Pedidos de apoio na tribo
+
+Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedidos com os ataques chegando, a defesa que já está lá e o apoio a caminho. O envio do apoio continua sendo feito na hora, pela Praça de Armas.
+
+- `POST /api/v1/game/villages/{villageId}/support-request` com `{ "note": "..." }` (até 200 caracteres) pede apoio para a sua aldeia.
+  - Pedir de novo para a mesma aldeia só troca o recado.
+  - O chat da tribo recebe a linha "Fulano pede apoio para Aldeia (x|y), com 2 ataques chegando: recado".
+  - Cada jogador tem no máximo 5 pedidos abertos (`SUPPORT_REQUEST_LIMIT`). Sem tribo dá `SUPPORT_NO_TRIBE`.
+- `GET /api/v1/game/worlds/{worldId}/support-requests` lista os pedidos abertos da sua tribo, o mais urgente primeiro (o próximo ataque a chegar). Cada pedido traz:
+  - a aldeia, quem pediu, o recado e quando;
+  - `attacks`: os ataques chegando, com atacante, tribo do atacante, origem, hora de chegada e etiqueta. As tropas atacantes continuam escondidas;
+  - `defenders`: as tropas que estão na aldeia agora (as do dono e o apoio estacionado) e `stationedSupport`, quantas delas são apoio;
+  - `supportComing`: o apoio a caminho, com quem mandou, quantas tropas e a hora de chegada;
+  - `mine` e `canClose`.
+- `DELETE /api/v1/game/support-requests/{id}` fecha o pedido. Só o dono da aldeia ou um líder pode fechar (`SUPPORT_REQUEST_NOT_YOURS`).
+- Os pedidos se fecham sozinhos:
+  - `RESOLVED`: 30 minutos depois do último ataque visto chegar, se nada mais estiver vindo (ou 30 minutos depois do pedido, se nunca houve ataque);
+  - `STALE`: quando a aldeia muda de dono ou o dono sai da tribo.
+- Guardado na tabela `game_support_request` (migração 051).

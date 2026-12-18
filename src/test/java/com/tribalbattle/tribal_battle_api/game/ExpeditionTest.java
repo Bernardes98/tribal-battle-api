@@ -25,9 +25,9 @@ class ExpeditionTest {
         // Longer trips bring more, whatever the luck.
         assertThat(total(first.get(1))).isGreaterThan(total(first.get(0)));
         assertThat(total(first.get(2))).isGreaterThan(total(first.get(1)));
-        // Within 90%..110% of the base for a new player.
+        // Within 90%..110% of the base for a new player; each of the three resources is rounded to 10.
         long base = Math.round(450 * Expedition.multiplier(100));
-        assertThat(total(first.get(0))).isBetween(base * 88 / 100, base * 112 / 100);
+        assertThat(total(first.get(0))).isBetween(base * 90 / 100 - 15, base * 110 / 100 + 15);
 
         assertThat(Expedition.multiplier(0)).isEqualTo(1.0);
         assertThat(Expedition.multiplier(Expedition.POINTS_CAP)).isEqualTo(9.0);
