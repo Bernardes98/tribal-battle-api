@@ -58,6 +58,15 @@ public class GameTribe {
     @Column(name = "skill_attack", nullable = false)
     private int skillAttack = 0;
 
+    /** Open to applications from players without a tribe. */
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean recruiting = false;
+
+    /** What the tribe is looking for, shown to applicants. */
+    @Column(name = "recruit_text", length = 300)
+    private String recruitText;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

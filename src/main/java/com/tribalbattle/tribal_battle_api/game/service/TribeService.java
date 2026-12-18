@@ -38,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -68,6 +69,7 @@ public class TribeService {
     private final PointsHistoryService pointsHistory;
     private final WeeklyAwardService weeklyAwards;
     private final ConquestService conquests;
+    private final com.tribalbattle.tribal_battle_api.game.repository.GameTribeApplicationRepository applicationRepository;
     private final com.tribalbattle.tribal_battle_api.game.repository.GamePlayerBlockRepository blockRepository;
 
     // ------------------------------------------------------------- my tribe
@@ -113,6 +115,7 @@ public class TribeService {
                 .joinedAt(access.now())
                 .build());
         inviteRepository.deleteAllByPlayerId(me.getId());
+        closeApplications(me.getId());
         memberRepository.flush();
         syncBonuses(tribe.getWorldId(), List.of(me.getId()));
         // Your own line is not news to you.
@@ -201,21 +204,47 @@ public class TribeService {
         if (memberRepository.existsById(me.getId())) {
             throw GameException.conflict("TRIBE_ALREADY_MEMBER", "Saia da sua tribo atual antes de entrar em outra.");
         }
+        join(tribe, me);
+        return tribe(tribe.getId(), me);
+    }
+
+    /**
+     * Puts a player without a tribe into one, by invite or accepted application.
+     * Their invites go away and their other applications close.
+     */
+    void join(GameTribe tribe, GamePlayer player) {
         if (memberRepository.countByTribeId(tribe.getId()) >= MAX_MEMBERS) {
             throw GameException.conflict("TRIBE_FULL", "A tribo está cheia.");
         }
         GameTribeMember member = memberRepository.save(GameTribeMember.builder()
-                .playerId(me.getId())
+                .playerId(player.getId())
                 .tribeId(tribe.getId())
                 .role(Role.MEMBER)
                 .joinedAt(access.now())
                 .build());
-        inviteRepository.deleteAllByPlayerId(me.getId());
+        inviteRepository.deleteAllByPlayerId(player.getId());
+        closeApplications(player.getId());
         memberRepository.flush();
-        syncBonuses(tribe.getWorldId(), List.of(me.getId()));
+        syncBonuses(tribe.getWorldId(), List.of(player.getId()));
         // A newcomer starts at their own welcome line: older talk stays readable but is not "new".
-        member.setChatReadId(tribeChat.system(tribe.getId(), me.getName() + " entrou na tribo. Boas-vindas!"));
-        return tribe(tribe.getId(), me);
+        member.setChatReadId(tribeChat.system(tribe.getId(), player.getName() + " entrou na tribo. Boas-vindas!"));
+    }
+
+    /** Pending applications of a player who just got a tribe: they are no longer needed. */
+    private void closeApplications(UUID playerId) {
+        var pending = applicationRepository.findAllByPlayerIdAndStatus(
+                playerId, com.tribalbattle.tribal_battle_api.game.entity.GameTribeApplication.Status.PENDING);
+        Instant now = access.now();
+        pending.forEach(application -> {
+            application.setStatus(com.tribalbattle.tribal_battle_api.game.entity.GameTribeApplication.Status.CLOSED);
+            application.setDecidedAt(now);
+        });
+        applicationRepository.saveAll(pending);
+    }
+
+    /** Public tribe page, for callers that already resolved the viewer. */
+    TribeResponse view(UUID tribeId, GamePlayer viewer) {
+        return tribe(tribeId, viewer);
     }
 
     /** Declined by the invitee or withdrawn by a tribe manager. */
@@ -556,7 +585,11 @@ public class TribeService {
                 relations,
                 invites,
                 isMember,
-                canManage
+                canManage,
+                tribe.isRecruiting(),
+                tribe.getRecruitText(),
+                canManage ? applicationRepository.countByTribeIdAndStatus(tribeId,
+                        com.tribalbattle.tribal_battle_api.game.entity.GameTribeApplication.Status.PENDING) : 0
         );
     }
 

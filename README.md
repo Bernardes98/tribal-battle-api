@@ -888,3 +888,27 @@ O defensor pode marcar cada ataque que chega com uma etiqueta curta, como "Emiss
   - em conversas em grupo antigas, as mensagens do bloqueado ficam fora da lista de quem bloqueou (`hiddenMessages` diz quantas), não marcam a conversa como não lida e não a tiram do arquivo. Ao desbloquear, elas voltam a aparecer.
 - O perfil (`GET /players/{id}`) ganhou `blocked`, que diz se você bloqueou aquele jogador.
 - Guardado na tabela `game_player_block` e nas colunas `circular` e `tribe_tag` de `game_message_thread` (migração 048).
+
+## 51. Candidaturas para tribos
+
+Além do convite, um jogador sem tribo pode se candidatar a uma tribo que esteja recrutando.
+
+**Para fundador e líderes:**
+- `PUT /api/v1/game/tribes/{tribeId}/recruiting` com `{ "recruiting": true, "text": "..." }` abre ou fecha a tribo para candidaturas. O texto, de até 300 caracteres, diz o que a tribo procura.
+  - A tribo (`GET /tribes/{id}`) ganhou `recruiting`, `recruitText` e, para os líderes, `pendingApplications`.
+- `GET /api/v1/game/tribes/{tribeId}/applications` lista as candidaturas que esperam resposta, com pontos, aldeias e posição de cada jogador no ranking.
+- `POST /api/v1/game/applications/{id}/accept` aceita: o jogador entra na tribo, como num convite aceito.
+- `POST /api/v1/game/applications/{id}/decline` com `{ "answer": "..." }` recusa, com uma resposta opcional de até 200 caracteres.
+- Erros: `TRIBE_NOT_LEADER`, `APPLICATION_NOT_FOUND`, `APPLICATION_DECIDED` (já respondida), `APPLICATION_STALE` (o jogador já entrou em outra tribo) e `TRIBE_FULL`.
+
+**Para quem procura tribo:**
+- `GET /api/v1/game/worlds/{worldId}/recruiting` devolve:
+  - as tribos que recrutam, com membros, pontos, posição e a sua candidatura aberta a cada uma;
+  - as suas 10 últimas candidaturas com o status: `PENDING`, `ACCEPTED`, `DECLINED`, `WITHDRAWN` ou `CLOSED`;
+  - para as que já foram respondidas, quem respondeu e a resposta.
+- `POST /api/v1/game/tribes/{tribeId}/applications` com `{ "message": "..." }` (até 500 caracteres) envia a candidatura.
+  - Cada jogador tem no máximo 3 candidaturas abertas.
+  - Erros: `APPLICATION_IN_TRIBE` (você já tem tribo), `TRIBE_NOT_RECRUITING`, `APPLICATION_EXISTS`, `APPLICATION_LIMIT` e `TRIBE_FULL`.
+- `DELETE /api/v1/game/applications/{id}` retira a candidatura.
+- Ao entrar numa tribo, por candidatura, por convite ou fundando uma, as outras candidaturas abertas viram `CLOSED`.
+- Guardado na tabela `game_tribe_application` e nas colunas `recruiting` e `recruit_text` de `game_tribe` (migração 049).

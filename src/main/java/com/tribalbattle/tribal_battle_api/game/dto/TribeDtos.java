@@ -57,7 +57,12 @@ public final class TribeDtos {
             /** Only visible to leaders. */
             List<InviteResponse> invites,
             boolean member,
-            boolean canManage
+            boolean canManage,
+            /** Open to applications. */
+            boolean recruiting,
+            String recruitText,
+            /** Leaders only: applications waiting for an answer. */
+            long pendingApplications
     ) {
     }
 

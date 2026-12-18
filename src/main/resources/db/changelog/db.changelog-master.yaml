@@ -113,3 +113,5 @@ databaseChangeLog:
       file: db/changelog/changes/047-command-label.yaml
   - include:
       file: db/changelog/changes/048-circulars-and-blocks.yaml
+  - include:
+      file: db/changelog/changes/049-tribe-applications.yaml
