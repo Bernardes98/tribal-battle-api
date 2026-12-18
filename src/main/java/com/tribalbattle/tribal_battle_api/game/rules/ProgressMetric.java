@@ -9,6 +9,8 @@ public enum ProgressMetric {
     VILLAGES,
     TRIBE,
     QUESTS,
+    /** Sum of the points of the player's villages. */
+    POINTS,
     /** Highest level of {@code building} among the player's villages. */
     BUILDING,
     /** Units of {@code unit} at home across the player's villages. */

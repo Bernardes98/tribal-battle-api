@@ -101,3 +101,5 @@ databaseChangeLog:
       file: db/changelog/changes/041-drop-scheduled-commands.yaml
   - include:
       file: db/changelog/changes/042-player-profile.yaml
+  - include:
+      file: db/changelog/changes/043-player-title.yaml

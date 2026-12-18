@@ -27,14 +27,23 @@ public final class ProgressDtos {
             long progress,
             long target,
             Instant unlockedAt,
-            boolean seen
+            boolean seen,
+            /** BRONZE, SILVER or GOLD. */
+            String tier,
+            /** The title this medal unlocks. */
+            String title
     ) {
     }
 
-    public record AchievementsResponse(List<AchievementResponse> achievements, int unlocked, int total) {
+    /** activeTitle: code of the achievement whose title the player shows, or null. */
+    public record AchievementsResponse(List<AchievementResponse> achievements, int unlocked, int total, String activeTitle) {
     }
 
-    public record MedalResponse(String code, String label, String description, Instant unlockedAt) {
+    /** code: the achievement to show the title of; null takes the title off. */
+    public record TitleRequest(String code) {
+    }
+
+    public record MedalResponse(String code, String label, String description, Instant unlockedAt, String tier, String title) {
     }
 
     /** status: OPEN (in progress), READY (reward waiting) or CLAIMED. */

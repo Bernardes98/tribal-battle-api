@@ -38,8 +38,11 @@ import com.tribalbattle.tribal_battle_api.game.rules.Quest;
 import com.tribalbattle.tribal_battle_api.game.rules.Resources;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
 import com.tribalbattle.tribal_battle_api.game.rules.WorldEvent;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
@@ -64,6 +67,7 @@ import java.util.stream.Collectors;
  * <p>Medals are checked whenever the player looks at their progress; checking is serialized
  * so two polls never unlock the same medal twice.</p>
  */
+@Slf4j
 @Service
 public class ProgressService {
 
@@ -81,6 +85,7 @@ public class ProgressService {
     private final GamePlayerQuestRepository questRepository;
     private final TransactionTemplate transaction;
     private final TransactionTemplate readOnly;
+    private final TransactionTemplate newTransaction;
     private final Object unlockLock = new Object();
 
     public ProgressService(
@@ -105,6 +110,8 @@ public class ProgressService {
         this.transaction = new TransactionTemplate(transactionManager);
         this.readOnly = new TransactionTemplate(transactionManager);
         this.readOnly.setReadOnly(true);
+        this.newTransaction = new TransactionTemplate(transactionManager);
+        this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     // -------------------------------------------------------------- events
@@ -161,11 +168,37 @@ public class ProgressService {
                                 snapshot.value(achievement.metric(), achievement.building(), null));
                         return new AchievementResponse(achievement.name(), achievement.label(), achievement.description(),
                                 row == null ? progress : achievement.target(), achievement.target(),
-                                row == null ? null : row.getUnlockedAt(), row == null || row.getSeen());
+                                row == null ? null : row.getUnlockedAt(), row == null || row.getSeen(),
+                                achievement.tier().name(), achievement.title());
                     })
                     .toList();
-            return new AchievementsResponse(list, unlocked.size(), Achievement.values().length);
+            long known = unlocked.keySet().stream().filter(code -> Achievement.find(code) != null).count();
+            String active = unlocked.containsKey(player.getTitle()) && Achievement.find(player.getTitle()) != null ? player.getTitle() : null;
+            return new AchievementsResponse(list, (int) known, Achievement.values().length, active);
         });
+    }
+
+    /** Shows the title of one of the player's medals after their name, or takes it off. */
+    public AchievementsResponse chooseTitle(String authorizationHeader, UUID worldId, String code) {
+        AppUser user = access.requireUser(authorizationHeader);
+        transaction.executeWithoutResult(status -> {
+            GamePlayer player = access.requirePlayer(user, worldId);
+            if (code == null || code.isBlank()) {
+                player.setTitle(null);
+                return;
+            }
+            Achievement achievement = Achievement.find(code.trim().toUpperCase(java.util.Locale.ROOT));
+            if (achievement == null) {
+                throw GameException.notFound("TITLE_NOT_FOUND", "Título não encontrado.");
+            }
+            boolean earned = achievementRepository.findAllByPlayerId(player.getId()).stream()
+                    .anyMatch(row -> row.getCode().equals(achievement.name()));
+            if (!earned) {
+                throw GameException.conflict("TITLE_LOCKED", "Conquiste a medalha \u201c" + achievement.label() + "\u201d para usar este título.");
+            }
+            player.setTitle(achievement.name());
+        });
+        return achievements(authorizationHeader, worldId);
     }
 
     public void markAchievementsSeen(String authorizationHeader, UUID worldId) {
@@ -185,7 +218,7 @@ public class ProgressService {
                     .map(row -> {
                         Achievement achievement = parseAchievement(row.getCode());
                         return achievement == null ? null : new MedalResponse(row.getCode(), achievement.label(),
-                                achievement.description(), row.getUnlockedAt());
+                                achievement.description(), row.getUnlockedAt(), achievement.tier().name(), achievement.title());
                     })
                     .filter(java.util.Objects::nonNull)
                     .sorted(Comparator.comparing(MedalResponse::unlockedAt))
@@ -255,22 +288,29 @@ public class ProgressService {
     /** Unlocks every medal the player now qualifies for and returns all of the player's medals. */
     private List<GamePlayerAchievement> unlock(GamePlayer player, Snapshot snapshot, Instant now) {
         synchronized (unlockLock) {
-            List<GamePlayerAchievement> rows = new ArrayList<>(achievementRepository.findAllByPlayerId(player.getId()));
+            List<GamePlayerAchievement> rows = achievementRepository.findAllByPlayerId(player.getId());
             Set<String> have = rows.stream().map(GamePlayerAchievement::getCode).collect(Collectors.toSet());
+            boolean changed = false;
             for (Achievement achievement : Achievement.values()) {
-                if (have.contains(achievement.name())) {
+                if (have.contains(achievement.name())
+                        || snapshot.value(achievement.metric(), achievement.building(), null) < achievement.target()) {
                     continue;
                 }
-                if (snapshot.value(achievement.metric(), achievement.building(), null) >= achievement.target()) {
-                    rows.add(achievementRepository.saveAndFlush(GamePlayerAchievement.builder()
+                // Committed on its own, so a request that waits for the lock sees it, and a request in
+                // another instance that won the race only costs us a skipped insert.
+                try {
+                    newTransaction.executeWithoutResult(status -> achievementRepository.saveAndFlush(GamePlayerAchievement.builder()
                             .playerId(player.getId())
                             .code(achievement.name())
                             .unlockedAt(now)
                             .seen(false)
                             .build()));
+                } catch (DataIntegrityViolationException exception) {
+                    log.debug("Medal {} already unlocked by another request", achievement, exception);
                 }
+                changed = true;
             }
-            return rows;
+            return changed ? achievementRepository.findAllByPlayerId(player.getId()) : rows;
         }
     }
 
@@ -296,6 +336,7 @@ public class ProgressService {
                 case VILLAGES -> villages.size();
                 case TRIBE -> inTribe ? 1 : 0;
                 case QUESTS -> claimed.size();
+                case POINTS -> villages.stream().mapToLong(v -> v.getPoints() == null ? 0 : v.getPoints()).sum();
                 case BUILDING -> villages.stream().mapToLong(v -> builtLevel(v, building, now)).max().orElse(0);
                 case UNITS -> villages.stream().mapToLong(v -> unitsHome(v, unit, now)).sum();
             };

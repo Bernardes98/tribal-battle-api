@@ -775,3 +775,25 @@ Cada jogador tem um brasão próprio, um lema e um texto "sobre mim".
 - O brasão aparece em `GET /players/{id}` (junto com `motto`, `about` e `mine`), no ranking de jogadores e na lista de membros da tribo.
 - Guardado em `game_player.crest` (`FORMA:campo:DIVISÃO:cor:SÍMBOLO:cor`), `motto` e `about` (migração 042).
 - Erros: `PROFILE_CREST`, `PROFILE_MOTTO`, `PROFILE_ABOUT`, `PROFILE_EMPTY`.
+
+## 44. Conquistas e títulos
+
+As medalhas (seção 11) agora têm nível e cada uma libera um **título** que o jogador mostra ao lado do nome.
+
+- **19 medalhas.** Cada uma é **bronze**, **prata** ou **ouro**. As 7 novas:
+  - pontos: 1.000, 10.000 e 50.000;
+  - ataque: 10.000 de população derrotada;
+  - defesa: 10.000 de população derrotada;
+  - 10 aldeias conquistadas;
+  - Paliçada no nível 20.
+- **Títulos:** cada medalha tem o seu (por exemplo "Raiz Funda", "Terror das Estradas", "Coração de Pedra"). Só dá para usar o título de uma medalha já conquistada.
+- `GET /api/v1/game/worlds/{worldId}/achievements` traz `tier` e `title` em cada medalha, e `activeTitle` com o código em uso.
+- `PUT /api/v1/game/worlds/{worldId}/achievements/title` com `{ "code": "GROWING" }` escolhe o título; `{ "code": null }` tira.
+  - Erros: `TITLE_NOT_FOUND` (404) e `TITLE_LOCKED` (409, medalha ainda não conquistada).
+- O título aparece:
+  - no perfil (`GET /players/{id}`, campo `title`);
+  - no ranking de jogadores;
+  - na lista de membros da tribo;
+  - nas medalhas do perfil (`GET /players/{id}/medals`, que ganhou `tier` e `title`).
+- Guardado em `game_player.title`, com o código da medalha (migração 043).
+- Cada medalha nova é gravada numa transação própria. Duas leituras ao mesmo tempo não conflitam mais ao liberar a mesma medalha.

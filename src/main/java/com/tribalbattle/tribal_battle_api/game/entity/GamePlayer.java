@@ -110,6 +110,10 @@ public class GamePlayer {
     @Column(length = 500)
     private String about;
 
+    /** Code of the achievement whose title the player shows; null = none. */
+    @Column(length = 40)
+    private String title;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

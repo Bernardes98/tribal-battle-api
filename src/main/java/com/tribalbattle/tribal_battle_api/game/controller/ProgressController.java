@@ -6,6 +6,7 @@ import com.tribalbattle.tribal_battle_api.game.dto.ProgressDtos.FeatRankingRespo
 import com.tribalbattle.tribal_battle_api.game.dto.ProgressDtos.MedalResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.ProgressDtos.ProgressSummaryResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.ProgressDtos.QuestsResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.ProgressDtos.TitleRequest;
 import com.tribalbattle.tribal_battle_api.game.service.ProgressService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -38,6 +41,16 @@ public class ProgressController {
             @PathVariable UUID worldId
     ) {
         return service.events(authorization, worldId);
+    }
+
+    @PutMapping("/worlds/{worldId}/achievements/title")
+    @Operation(summary = "Show the title of one of your medals after your name, or take it off with a null code")
+    public AchievementsResponse chooseTitle(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID worldId,
+            @RequestBody TitleRequest request
+    ) {
+        return service.chooseTitle(authorization, worldId, request == null ? null : request.code());
     }
 
     @GetMapping("/worlds/{worldId}/progress")

@@ -36,7 +36,7 @@ public final class TribeDtos {
     }
 
     public record MemberResponse(UUID playerId, String name, String role, long points, long villages, Instant joinedAt,
-                                 ProfileDtos.CrestDto crest) {
+                                 ProfileDtos.CrestDto crest, String title) {
     }
 
     public record RelationResponse(TribeRef tribe, String type) {
@@ -65,7 +65,7 @@ public final class TribeDtos {
     }
 
     public record PlayerRankResponse(int rank, UUID playerId, String name, TribeRef tribe, long points, long villages, boolean me,
-                                     ProfileDtos.CrestDto crest) {
+                                     ProfileDtos.CrestDto crest, String title) {
     }
 
     public record TribeRankResponse(int rank, UUID tribeId, String name, String tag, long points, long members, long villages, boolean mine) {
@@ -87,6 +87,8 @@ public final class TribeDtos {
             ProfileDtos.CrestDto crest,
             String motto,
             String about,
+            /** Title the player chose from their medals, or null. */
+            String title,
             /** True when this is the viewer's own profile. */
             boolean mine
     ) {

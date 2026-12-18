@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 043-player-title
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_player
+            columns:
+              - column: { name: title, type: VARCHAR(40) }

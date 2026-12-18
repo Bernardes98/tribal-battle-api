@@ -2,6 +2,7 @@ package com.tribalbattle.tribal_battle_api.game.service;
 
 import com.tribalbattle.tribal_battle_api.auth.entity.AppUser;
 import com.tribalbattle.tribal_battle_api.game.dto.ProfileDtos;
+import com.tribalbattle.tribal_battle_api.game.rules.Achievement;
 import com.tribalbattle.tribal_battle_api.game.rules.Crest;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.CreateTribeRequest;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.InviteResponse;
@@ -340,6 +341,7 @@ public class TribeService {
                 crestOf(player),
                 player.getMotto(),
                 player.getAbout(),
+                Achievement.titleOf(player.getTitle()),
                 viewer.getId().equals(player.getId())
         );
     }
@@ -375,7 +377,8 @@ public class TribeService {
                     score.getPoints(),
                     score.getVillages(),
                     player.getId().equals(me.getId()),
-                    crestOf(player)
+                    crestOf(player),
+                    Achievement.titleOf(player.getTitle())
             ));
             if (tribe != null) {
                 long[] totals = tribeTotals.computeIfAbsent(tribe.getId(), id -> new long[3]);
@@ -509,7 +512,8 @@ public class TribeService {
                             score == null ? 0 : score.getPoints(),
                             score == null ? 0 : score.getVillages(),
                             member.getJoinedAt(),
-                            crestOf(players.get(member.getPlayerId()))
+                            crestOf(players.get(member.getPlayerId())),
+                            Achievement.titleOf(players.get(member.getPlayerId()).getTitle())
                     );
                 })
                 .sorted(Comparator.comparingLong(MemberResponse::points).reversed())
