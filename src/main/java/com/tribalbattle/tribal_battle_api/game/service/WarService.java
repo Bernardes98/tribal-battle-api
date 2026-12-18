@@ -145,14 +145,7 @@ public class WarService {
 
     @Transactional
     public CommandResponse send(String authorizationHeader, UUID villageId, SendCommandRequest request) {
-        return dispatch(access.ownVillage(authorizationHeader, villageId), request);
-    }
-
-    /**
-     * Sends troops from a village already loaded and synchronized to {@code context.now()}; joins the
-     * caller's transaction. Every check happens before anything is written.
-     */
-    public CommandResponse dispatch(VillageContext context, SendCommandRequest request) {
+        VillageContext context = access.ownVillage(authorizationHeader, villageId);
         GameAccess.requireOpen(context.world());
         GameVillage origin = context.village();
 
@@ -230,7 +223,8 @@ public class WarService {
         origin.setAwayPopulation(origin.getAwayPopulation() + CommandProcessor.population(units));
         villageRepository.save(origin);
 
-        long travel = travelMillis(origin, target, units, context.world());
+        long travel = Math.round(CombatResolver.travelMillis(units, distance(origin, target), context.world().getUnitSpeed())
+                * VillageEngine.travelFactor(origin));
         GameCommand command = commandRepository.save(GameCommand.builder()
                 .worldId(origin.getWorldId())
                 .type(type)
@@ -253,12 +247,6 @@ public class WarService {
             playerRepository.save(context.player());
         }
         return toCommand(command, origin.getId(), villages, players(villages.values()), context.now());
-    }
-
-    /** How long these units take from origin to target. */
-    public static long travelMillis(GameVillage origin, GameVillage target, Map<UnitType, Integer> units, GameWorld world) {
-        return Math.round(CombatResolver.travelMillis(units, distance(origin, target), world.getUnitSpeed())
-                * VillageEngine.travelFactor(origin));
     }
 
     /** Calls troops back within {@link #CANCEL_WINDOW} of sending. */

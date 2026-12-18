@@ -27,7 +27,6 @@ public class CommandScheduler {
     private final PointsHistoryService pointsHistory;
     private final BuildTemplateRunner buildTemplates;
     private final TradeRouteRunner tradeRoutes;
-    private final ScheduledCommandRunner scheduledCommands;
 
     @Scheduled(fixedDelayString = "${app.game.scheduler.delay-ms:1000}")
     public void tick() {
@@ -81,15 +80,6 @@ public class CommandScheduler {
             tradeRoutes.run(gameClock.instant());
         } catch (RuntimeException exception) {
             log.debug("Trade routes skipped", exception);
-        }
-    }
-
-    @Scheduled(fixedDelayString = "${app.game.scheduler.scheduled-command-delay-ms:1000}", initialDelayString = "${app.game.scheduler.scheduled-command-initial-delay-ms:5000}")
-    public void scheduledCommands() {
-        try {
-            scheduledCommands.run(gameClock.instant());
-        } catch (RuntimeException exception) {
-            log.debug("Scheduled commands skipped", exception);
         }
     }
 }

@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 041-drop-scheduled-commands
+      author: claude
+      comment: Scheduled sends were removed from the game.
+      changes:
+        - dropTable:
+            tableName: game_scheduled_command_unit
+        - dropTable:
+            tableName: game_scheduled_command

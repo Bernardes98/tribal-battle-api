@@ -97,3 +97,5 @@ databaseChangeLog:
       file: db/changelog/changes/039-trade-routes.yaml
   - include:
       file: db/changelog/changes/040-scheduled-commands.yaml
+  - include:
+      file: db/changelog/changes/041-drop-scheduled-commands.yaml
