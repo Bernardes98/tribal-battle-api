@@ -715,3 +715,18 @@ Um modelo é uma ordem de construção ("Serraria 3, Argila 3, Armazém 6…") q
   - a cada 20 s (`app.game.scheduler.template-delay-ms`) o `BuildTemplateRunner` enche a fila das aldeias que seguem um modelo, uma aldeia por transação;
   - uma aldeia conquistada deixa de seguir o modelo do dono anterior.
 - Erros: `TEMPLATE_NAME`, `TEMPLATE_STEPS`, `TEMPLATE_STEP_INVALID`, `TEMPLATE_LIMIT`, `TEMPLATE_NOT_FOUND`.
+
+## 40. Modo férias
+
+Para quem vai ficar fora: durante as férias ninguém ataca as aldeias do jogador e ele também não ataca.
+
+- `GET /api/v1/game/worlds/{worldId}/vacation`: `status` (`NONE`, `PENDING` ou `ACTIVE`), `startsAt`, `endsAt`, `availableAt` (quando dá para marcar de novo, ou null), limites e regras.
+- `POST` no mesmo caminho com `{ days }` (2 a 14) marca as férias. Elas começam depois de `app.game.vacation.delay` (12 h), para não servirem de fuga de um ataque já à vista.
+- `DELETE` cancela férias que ainda não começaram (sem intervalo de espera) ou encerra as férias em andamento na hora.
+- Depois das férias (ou da volta antecipada) é preciso esperar `app.game.vacation.cooldown` (7 dias) para marcar outras.
+- Enquanto estão valendo:
+  - ataques contra o jogador são recusados com `TARGET_ON_VACATION`, e ataques dele com `VACATION_NO_ATTACK` (vale também para o Assistente de saque);
+  - ataques enviados antes do começo ainda chegam;
+  - apoio, mercado, construção, modelos e recrutamento seguem normalmente;
+  - o mapa traz `vacationUntil` em cada aldeia do jogador.
+- Erros: `VACATION_DAYS`, `VACATION_ALREADY`, `VACATION_COOLDOWN`, `VACATION_NONE`.

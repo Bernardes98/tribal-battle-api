@@ -234,7 +234,9 @@ public final class GameDtos {
             /** Seen from the viewer's tribe: TRIBE, ALLY, NAP, ENEMY or null. */
             String relation,
             /** End of the owner's beginner protection, or null. */
-            Instant protectedUntil
+            Instant protectedUntil,
+            /** End of the owner's vacation in force now, or null. */
+            Instant vacationUntil
     ) {
     }
 

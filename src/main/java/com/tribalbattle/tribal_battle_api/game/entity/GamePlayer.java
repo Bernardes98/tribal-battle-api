@@ -89,8 +89,29 @@ public class GamePlayer {
     @Column(name = "expedition_iron")
     private Long expeditionIron;
 
+    /** Vacation mode: no attacks to or from this player between start and end. */
+    @Column(name = "vacation_starts_at")
+    private Instant vacationStartsAt;
+
+    @Column(name = "vacation_ends_at")
+    private Instant vacationEndsAt;
+
+    /** A new vacation can be booked from this moment on, or null. */
+    @Column(name = "vacation_available_at")
+    private Instant vacationAvailableAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public boolean isOnVacationAt(Instant now) {
+        return vacationStartsAt != null && vacationEndsAt != null
+                && !now.isBefore(vacationStartsAt) && now.isBefore(vacationEndsAt);
+    }
+
+    /** End of the vacation in force at {@code now}, or null. */
+    public Instant vacationUntil(Instant now) {
+        return isOnVacationAt(now) ? vacationEndsAt : null;
+    }
 
     public boolean isProtectedAt(Instant now) {
         return protectedUntil != null && protectedUntil.isAfter(now);

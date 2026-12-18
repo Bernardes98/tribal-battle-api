@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 037-vacation
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_player
+            columns:
+              - column: { name: vacation_starts_at, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: vacation_ends_at, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: vacation_available_at, type: TIMESTAMP WITH TIME ZONE }

@@ -107,7 +107,8 @@ public class WarService {
                             affiliation == null ? null : affiliation.tribeId(),
                             affiliation == null ? null : affiliation.tribeTag(),
                             affiliation == null ? null : affiliation.relation(),
-                            owner != null && owner.isProtectedAt(now) ? owner.getProtectedUntil() : null
+                            owner != null && owner.isProtectedAt(now) ? owner.getProtectedUntil() : null,
+                            owner == null ? null : owner.vacationUntil(now)
                     );
                 })
                 .toList();
@@ -171,8 +172,15 @@ public class WarService {
         if (type == CommandType.ATTACK && origin.getPlayerId().equals(target.getPlayerId())) {
             throw GameException.badRequest("COMMAND_OWN_VILLAGE", "Você não pode atacar suas próprias aldeias.");
         }
+        if (type == CommandType.ATTACK && context.player().isOnVacationAt(context.now())) {
+            throw GameException.conflict("VACATION_NO_ATTACK", "Você está de férias: ataques ficam bloqueados até a volta.");
+        }
         if (type == CommandType.ATTACK && target.getPlayerId() != null) {
             GamePlayer defender = playerRepository.findById(target.getPlayerId()).orElseThrow();
+            if (defender.isOnVacationAt(context.now())) {
+                throw GameException.conflict("TARGET_ON_VACATION",
+                        defender.getName() + " está de férias e não pode ser atacado agora.");
+            }
             if (defender.isProtectedAt(context.now())) {
                 throw GameException.conflict("TARGET_PROTECTED",
                         defender.getName() + " está sob proteção de iniciante e não pode ser atacado ainda.");
