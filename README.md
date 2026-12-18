@@ -497,3 +497,21 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   - `SIM_BAD_UNIT`: tropa desconhecida.
   - `SIM_BAD_AMOUNT`: quantidade inválida.
   - `SIM_BAD_ITEM`: item desconhecido.
+
+## 27. Recrutar em massa
+
+- Uma tela para pôr tropas na fila de várias aldeias de uma vez.
+- `GET /api/v1/game/worlds/{worldId}/mass-recruit` devolve todas as suas aldeias, cada uma no mesmo
+  formato de `GET /villages/{id}`:
+  - recursos;
+  - população;
+  - opções de recrutamento, com `maxRecruitable`;
+  - filas.
+- `POST /api/v1/game/worlds/{worldId}/mass-recruit` com
+  `{ "orders": [{ "villageId", "unit", "amount" }] }`, até 300 ordens.
+  - Cada ordem passa pelo recrutamento normal da aldeia, numa transação própria. Uma ordem que não
+    cabe (recursos, Fazenda, edifício, pesquisa) não impede as outras.
+  - A resposta traz `queued` (quantas ordens entraram na fila) e `failed` (quantas não entraram).
+  - `lines` tem uma linha por ordem: `ok`, ou `code` e `message` com o motivo.
+  - `state` traz as aldeias já atualizadas.
+  - Uma aldeia que não é sua, ou que é de outro mundo, responde `VILLAGE_NOT_FOUND` só naquela linha.
