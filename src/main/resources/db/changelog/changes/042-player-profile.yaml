@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 042-player-profile
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_player
+            columns:
+              - column: { name: crest, type: VARCHAR(80) }
+              - column: { name: motto, type: VARCHAR(60) }
+              - column: { name: about, type: VARCHAR(500) }

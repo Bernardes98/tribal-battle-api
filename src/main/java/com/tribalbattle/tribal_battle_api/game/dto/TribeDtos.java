@@ -35,7 +35,8 @@ public final class TribeDtos {
     public record TribeRef(UUID id, String name, String tag) {
     }
 
-    public record MemberResponse(UUID playerId, String name, String role, long points, long villages, Instant joinedAt) {
+    public record MemberResponse(UUID playerId, String name, String role, long points, long villages, Instant joinedAt,
+                                 ProfileDtos.CrestDto crest) {
     }
 
     public record RelationResponse(TribeRef tribe, String type) {
@@ -63,7 +64,8 @@ public final class TribeDtos {
     public record MyTribeResponse(TribeResponse tribe, String role, List<InviteResponse> invites) {
     }
 
-    public record PlayerRankResponse(int rank, UUID playerId, String name, TribeRef tribe, long points, long villages, boolean me) {
+    public record PlayerRankResponse(int rank, UUID playerId, String name, TribeRef tribe, long points, long villages, boolean me,
+                                     ProfileDtos.CrestDto crest) {
     }
 
     public record TribeRankResponse(int rank, UUID tribeId, String name, String tag, long points, long members, long villages, boolean mine) {
@@ -81,7 +83,12 @@ public final class TribeDtos {
             List<GameDtos.VillageSummary> villages,
             /** Points over the last days, oldest first; the last entry is today, live. */
             List<PointsDay> history,
-            BattleTotals battle
+            BattleTotals battle,
+            ProfileDtos.CrestDto crest,
+            String motto,
+            String about,
+            /** True when this is the viewer's own profile. */
+            boolean mine
     ) {
     }
 

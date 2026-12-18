@@ -100,6 +100,16 @@ public class GamePlayer {
     @Column(name = "vacation_available_at")
     private Instant vacationAvailableAt;
 
+    /** Coat of arms, as {@link com.tribalbattle.tribal_battle_api.game.rules.Crest#format()} writes it; null = the default one. */
+    @Column(length = 80)
+    private String crest;
+
+    @Column(length = 60)
+    private String motto;
+
+    @Column(length = 500)
+    private String about;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

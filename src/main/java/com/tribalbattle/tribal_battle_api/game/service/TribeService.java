@@ -1,6 +1,8 @@
 package com.tribalbattle.tribal_battle_api.game.service;
 
 import com.tribalbattle.tribal_battle_api.auth.entity.AppUser;
+import com.tribalbattle.tribal_battle_api.game.dto.ProfileDtos;
+import com.tribalbattle.tribal_battle_api.game.rules.Crest;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.CreateTribeRequest;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.InviteResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.MemberResponse;
@@ -313,7 +315,7 @@ public class TribeService {
     public PlayerProfileResponse player(String authorizationHeader, UUID playerId) {
         GamePlayer player = playerRepository.findById(playerId)
                 .orElseThrow(() -> GameException.notFound("PLAYER_NOT_FOUND", "Jogador não encontrado."));
-        me(authorizationHeader, player.getWorldId());
+        GamePlayer viewer = me(authorizationHeader, player.getWorldId());
         List<VillageSummary> villages = villageRepository.findAllByPlayerIdOrderByCreatedAtAsc(playerId).stream()
                 .map(v -> new VillageSummary(v.getId(), v.getName(), v.getX(), v.getY(), v.getPoints()))
                 .toList();
@@ -334,7 +336,11 @@ public class TribeService {
                 rank,
                 villages,
                 pointsHistory.history(playerId, access.now(), points, villages.size()),
-                battle
+                battle,
+                crestOf(player),
+                player.getMotto(),
+                player.getAbout(),
+                viewer.getId().equals(player.getId())
         );
     }
 
@@ -368,7 +374,8 @@ public class TribeService {
                     tribe == null ? null : new TribeRef(tribe.getId(), tribe.getName(), tribe.getTag()),
                     score.getPoints(),
                     score.getVillages(),
-                    player.getId().equals(me.getId())
+                    player.getId().equals(me.getId()),
+                    crestOf(player)
             ));
             if (tribe != null) {
                 long[] totals = tribeTotals.computeIfAbsent(tribe.getId(), id -> new long[3]);
@@ -448,6 +455,10 @@ public class TribeService {
                 .orElseThrow(() -> GameException.notFound("TRIBE_MEMBER_NOT_FOUND", "Membro não encontrado."));
     }
 
+    static ProfileDtos.CrestDto crestOf(GamePlayer player) {
+        return ProfileDtos.CrestDto.of(Crest.parse(player.getCrest(), player.getId()));
+    }
+
     private GamePlayer me(String authorizationHeader, UUID worldId) {
         AppUser user = access.requireUser(authorizationHeader);
         return access.requirePlayer(user, worldId);
@@ -497,7 +508,8 @@ public class TribeService {
                             member.getRole().name(),
                             score == null ? 0 : score.getPoints(),
                             score == null ? 0 : score.getVillages(),
-                            member.getJoinedAt()
+                            member.getJoinedAt(),
+                            crestOf(players.get(member.getPlayerId()))
                     );
                 })
                 .sorted(Comparator.comparingLong(MemberResponse::points).reversed())

@@ -761,3 +761,17 @@ Envios automáticos e repetidos de recursos entre as aldeias do próprio jogador
 - Cada rota guarda `lastStatus`, `lastRunAt` e `lastSent`. Os envios contam para as missões de mercado.
 - Se uma das aldeias muda de dono, a rota é apagada. Ao retomar uma rota pausada, ela roda na hora.
 - Erros: `ROUTE_VILLAGES`, `ROUTE_AMOUNT`, `ROUTE_INTERVAL`, `ROUTE_LIMIT`, `ROUTE_NOT_FOUND`.
+
+## 43. Brasão e perfil do jogador
+
+Cada jogador tem um brasão próprio, um lema e um texto "sobre mim".
+
+- O brasão tem forma (`HEATER`, `ROUND`, `KITE`, `BANNER`), cor do campo, divisão (`PLAIN`, `PER_PALE`, `PER_FESS`, `CHEVRON`, `CROSS`, `SALTIRE`, `BEND`, `CHIEF`) com sua cor, e símbolo (`NONE`, `AXE`, `SWORDS`, `TOWER`, `WOLF`, `STAR`, `MOUNTAIN`, `CROWN`, `TREE`, `HORN`) com sua cor. As cores são índices de 0 a 7 de uma paleta que o cliente desenha.
+- Quem ainda não escolheu recebe um brasão padrão, sempre o mesmo para o jogador e calculado pelo id. O símbolo sempre contrasta com o campo.
+- `GET /api/v1/game/worlds/{worldId}/profile`: o brasão, o lema, o texto e as opções disponíveis.
+- `PUT` no mesmo caminho com `{ crest, motto, about }`. Campos nulos ficam como estão, e texto em branco apaga.
+  - O lema tem até 60 caracteres e o texto até 500.
+  - Caracteres de controle são removidos, menos as quebras de linha.
+- O brasão aparece em `GET /players/{id}` (junto com `motto`, `about` e `mine`), no ranking de jogadores e na lista de membros da tribo.
+- Guardado em `game_player.crest` (`FORMA:campo:DIVISÃO:cor:SÍMBOLO:cor`), `motto` e `about` (migração 042).
+- Erros: `PROFILE_CREST`, `PROFILE_MOTTO`, `PROFILE_ABOUT`, `PROFILE_EMPTY`.
