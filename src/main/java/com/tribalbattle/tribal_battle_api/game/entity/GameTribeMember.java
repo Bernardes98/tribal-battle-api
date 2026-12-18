@@ -45,6 +45,11 @@ public class GameTribeMember {
     @Column(name = "joined_at", nullable = false)
     private Instant joinedAt;
 
+    /** Last tribe chat line this member has seen. */
+    @Builder.Default
+    @Column(name = "chat_read_id", nullable = false)
+    private long chatReadId = 0;
+
     public boolean canManage() {
         return role == Role.FOUNDER || role == Role.LEADER;
     }

@@ -71,3 +71,5 @@ databaseChangeLog:
       file: db/changelog/changes/026-daily-reward.yaml
   - include:
       file: db/changelog/changes/027-map-markers.yaml
+  - include:
+      file: db/changelog/changes/028-tribe-chat.yaml

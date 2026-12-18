@@ -57,6 +57,7 @@ public class TribeService {
     private final GameTribeInviteRepository inviteRepository;
     private final GameTribeRelationRepository relationRepository;
     private final MessageService messageService;
+    private final TribeChatLog tribeChat;
 
     // ------------------------------------------------------------- my tribe
 
@@ -94,13 +95,15 @@ public class TribeService {
                 .tag(tag)
                 .description(request.description() == null ? "" : request.description().trim())
                 .build());
-        memberRepository.save(GameTribeMember.builder()
+        GameTribeMember founder = memberRepository.save(GameTribeMember.builder()
                 .playerId(me.getId())
                 .tribeId(tribe.getId())
                 .role(Role.FOUNDER)
                 .joinedAt(access.now())
                 .build());
         inviteRepository.deleteAllByPlayerId(me.getId());
+        // Your own line is not news to you.
+        founder.setChatReadId(tribeChat.system(tribe.getId(), me.getName() + " fundou a tribo [" + tag + "]."));
         return tribe(tribe.getId(), me);
     }
 
@@ -143,6 +146,12 @@ public class TribeService {
                     .orElseThrow();
             heir.setRole(Role.FOUNDER);
         }
+        tribeChat.system(tribeId, me.getName() + " saiu da tribo.");
+        if (member.getRole() == Role.FOUNDER) {
+            rest.stream().filter(m -> m.getRole() == Role.FOUNDER).findFirst()
+                    .flatMap(m -> playerRepository.findById(m.getPlayerId()))
+                    .ifPresent(heir -> tribeChat.system(tribeId, heir.getName() + " agora lidera a tribo como fundador."));
+        }
     }
 
     // --------------------------------------------------------------- invites
@@ -181,13 +190,15 @@ public class TribeService {
         if (memberRepository.countByTribeId(tribe.getId()) >= MAX_MEMBERS) {
             throw GameException.conflict("TRIBE_FULL", "A tribo está cheia.");
         }
-        memberRepository.save(GameTribeMember.builder()
+        GameTribeMember member = memberRepository.save(GameTribeMember.builder()
                 .playerId(me.getId())
                 .tribeId(tribe.getId())
                 .role(Role.MEMBER)
                 .joinedAt(access.now())
                 .build());
         inviteRepository.deleteAllByPlayerId(me.getId());
+        // A newcomer starts at their own welcome line: older talk stays readable but is not "new".
+        member.setChatReadId(tribeChat.system(tribe.getId(), me.getName() + " entrou na tribo. Boas-vindas!"));
         return tribe(tribe.getId(), me);
     }
 
@@ -243,6 +254,8 @@ public class TribeService {
         }
         memberRepository.delete(member);
         memberRepository.flush();
+        playerRepository.findById(playerId).ifPresent(kicked ->
+                tribeChat.system(tribeId, kicked.getName() + " foi expulso da tribo por " + manager.player().getName() + "."));
         return tribe(tribeId, manager.player());
     }
 

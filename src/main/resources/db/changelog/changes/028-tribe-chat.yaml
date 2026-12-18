@@ -1,0 +1,41 @@
+databaseChangeLog:
+  - changeSet:
+      id: 028-tribe-chat
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_tribe_chat
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, primaryKeyName: pk_game_tribe_chat } }
+              - column: { name: tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: player_id, type: UUID }
+              - column: { name: body, type: VARCHAR(500), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_tribe_chat_tribe
+            baseTableName: game_tribe_chat
+            baseColumnNames: tribe_id
+            referencedTableName: game_tribe
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            constraintName: fk_game_tribe_chat_player
+            baseTableName: game_tribe_chat
+            baseColumnNames: player_id
+            referencedTableName: game_player
+            referencedColumnNames: id
+            onDelete: SET NULL
+        - createIndex:
+            indexName: ix_game_tribe_chat_tribe
+            tableName: game_tribe_chat
+            columns:
+              - column: { name: tribe_id }
+              - column: { name: id }
+        - addColumn:
+            tableName: game_tribe_member
+            columns:
+              - column:
+                  name: chat_read_id
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints: { nullable: false }

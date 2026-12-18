@@ -515,3 +515,28 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   - `lines` tem uma linha por ordem: `ok`, ou `code` e `message` com o motivo.
   - `state` traz as aldeias já atualizadas.
   - Uma aldeia que não é sua, ou que é de outro mundo, responde `VILLAGE_NOT_FOUND` só naquela linha.
+
+## 28. Chat da tribo
+
+- Um chat ao vivo só para os membros da tribo, em `/api/v1/game/worlds/{worldId}/tribe-chat`:
+  - `GET` devolve as últimas 50 linhas; `?after={id}` devolve só as linhas depois daquela.
+    - A resposta também traz a tribo (`tribeId`, `tribeTag`, `tribeName`), `unread` e `readId`
+      (a última linha que você viu).
+    - Quem não tem tribo recebe `inTribe: false` e nenhuma linha.
+  - `GET /unread` devolve só `{ inTribe, unread }`, para o aviso no HUD.
+  - `POST` com `{ "body" }` escreve uma linha (201).
+  - `POST /read?upTo={id}` marca como lido até aquela linha. A marca nunca volta para trás.
+- Regras:
+  - Até 500 caracteres. Quebras de linha viram espaço e caracteres de controle são removidos.
+  - Uma linha vazia responde `CHAT_EMPTY` (400).
+  - Sem tribo responde `CHAT_NO_TRIBE` (409).
+  - Uma linha por segundo por jogador; mais rápido responde `CHAT_TOO_FAST` (409).
+  - Escrever marca como lido tudo até a sua própria linha.
+- O jogo também escreve no chat (linhas de sistema, sem autor):
+  - alguém fundou a tribo, entrou, saiu ou foi expulso;
+  - o fundador saiu e outro membro passou a liderar;
+  - um membro conquistou uma aldeia, ou perdeu uma.
+- Não lidas são as linhas de outros membros e as do sistema depois da sua marca. A sua própria linha
+  de sistema ("fundou", "entrou") já conta como lida. Quem entra começa do próprio aviso de entrada e
+  pode ler o que foi dito antes.
+- Quando um jogador sai do mundo, as linhas dele ficam, sem autor. A tribo desfeita apaga o chat.

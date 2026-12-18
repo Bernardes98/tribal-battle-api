@@ -78,6 +78,7 @@ public class CommandProcessor {
     private final GamePlayerItemRepository itemRepository;
     private final FarmResultRepository farmResultRepository;
     private final TransactionTemplate transactionTemplate;
+    private final TribeChatLog tribeChat;
     private final ReentrantLock lock = new ReentrantLock();
 
     /** Luck source; replaceable in tests. */
@@ -96,8 +97,10 @@ public class CommandProcessor {
             FeatRecorder featRecorder,
             GamePlayerItemRepository itemRepository,
             FarmResultRepository farmResultRepository,
-            PlatformTransactionManager transactionManager
+            PlatformTransactionManager transactionManager,
+            TribeChatLog tribeChat
     ) {
+        this.tribeChat = tribeChat;
         this.farmResultRepository = farmResultRepository;
         this.featRecorder = featRecorder;
         this.itemRepository = itemRepository;
@@ -444,6 +447,14 @@ public class CommandProcessor {
         if (barbarianTarget && !scoutOnly && !conquered && origin.getPlayerId() != null) {
             recordFarm(origin.getPlayerId(), target.getId(), at, outcome.attackerWon(), !attackerLost.isEmpty(),
                     loot[0] + loot[1] + loot[2], capacity);
+        }
+        if (conquered) {
+            // The tribes of both sides hear about it in their chat.
+            String place = defenderBefore.name() + " (" + defenderBefore.x() + "|" + defenderBefore.y() + ")";
+            String winner = attackerRef.playerName();
+            tribeChat.systemForPlayer(origin.getPlayerId(), winner + " conquistou " + place
+                    + (defenderBefore.playerName() == null ? ", uma aldeia bárbara." : " de " + defenderBefore.playerName() + "."));
+            tribeChat.systemForPlayer(defenderBefore.playerId(), defenderBefore.playerName() + " perdeu " + place + " para " + winner + ".");
         }
         UUID defenderPlayer = defenderBefore.playerId();
         if (defenderPlayer != null && (!scoutOnly || outcome.scoutsLost() > 0)) {
