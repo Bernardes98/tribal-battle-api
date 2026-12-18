@@ -1,0 +1,46 @@
+databaseChangeLog:
+  - changeSet:
+      id: 030-shared-reports
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_shared_report
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_shared_report } }
+              - column: { name: tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: shared_by, type: UUID }
+              - column: { name: source_report_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: kind, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: title, type: VARCHAR(200), constraints: { nullable: false } }
+              - column: { name: payload, type: TEXT, constraints: { nullable: false } }
+              - column: { name: event_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: shared_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_shared_report_tribe
+            baseTableName: game_shared_report
+            baseColumnNames: tribe_id
+            referencedTableName: game_tribe
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            constraintName: fk_game_shared_report_player
+            baseTableName: game_shared_report
+            baseColumnNames: shared_by
+            referencedTableName: game_player
+            referencedColumnNames: id
+            onDelete: SET NULL
+        - addUniqueConstraint:
+            constraintName: uq_game_shared_report_source
+            tableName: game_shared_report
+            columnNames: tribe_id, source_report_id
+        - addColumn:
+            tableName: game_tribe_chat
+            columns:
+              - column: { name: shared_report_id, type: UUID }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_tribe_chat_shared_report
+            baseTableName: game_tribe_chat
+            baseColumnNames: shared_report_id
+            referencedTableName: game_shared_report
+            referencedColumnNames: id
+            onDelete: SET NULL

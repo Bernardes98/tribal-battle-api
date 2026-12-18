@@ -41,4 +41,8 @@ public class GameTribeChatMessage {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /** A report shared with this line, or null. */
+    @Column(name = "shared_report_id")
+    private UUID sharedReportId;
 }

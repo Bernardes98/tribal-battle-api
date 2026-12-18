@@ -2,6 +2,13 @@ package com.tribalbattle.tribal_battle_api.game.service;
 
 import com.tribalbattle.tribal_battle_api.auth.entity.AppUser;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeChatDtos.ChatMessageResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.TribeChatDtos.SharedReportRef;
+import com.tribalbattle.tribal_battle_api.game.dto.TribeChatDtos.SharedReportResponse;
+import com.tribalbattle.tribal_battle_api.game.entity.GameReport;
+import com.tribalbattle.tribal_battle_api.game.entity.GameSharedReport;
+import com.tribalbattle.tribal_battle_api.game.repository.GameReportRepository;
+import com.tribalbattle.tribal_battle_api.game.repository.GameSharedReportRepository;
+import tools.jackson.databind.ObjectMapper;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeChatDtos.ChatResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeChatDtos.ChatUnreadResponse;
 import com.tribalbattle.tribal_battle_api.game.entity.GamePlayer;
@@ -42,6 +49,9 @@ public class TribeChatService {
     private final GameTribeMemberRepository memberRepository;
     private final GameTribeRepository tribeRepository;
     private final GamePlayerRepository playerRepository;
+    private final GameReportRepository reportRepository;
+    private final GameSharedReportRepository sharedReportRepository;
+    private final ObjectMapper objectMapper;
 
     /** The last lines, or only those after {@code after} when the client already has the rest. */
     @Transactional(readOnly = true)
@@ -80,21 +90,82 @@ public class TribeChatService {
         if (body.isEmpty()) {
             throw GameException.badRequest("CHAT_EMPTY", "Escreva alguma coisa.");
         }
+        return toResponses(List.of(write(me, member, body, null)), me).get(0);
+    }
+
+    /**
+     * Shares one of your reports with your tribe: a copy is kept for the tribe and a chat line
+     * points to it, with your comment (or a default one).
+     */
+    @Transactional
+    public ChatMessageResponse shareReport(String authorizationHeader, UUID reportId, String comment) {
+        AppUser user = access.requireUser(authorizationHeader);
+        GameReport report = reportRepository.findById(reportId)
+                .orElseThrow(() -> GameException.notFound("REPORT_NOT_FOUND", "Relatório não encontrado."));
+        GamePlayer me = access.requirePlayer(user, report.getWorldId());
+        if (!report.getPlayerId().equals(me.getId())) {
+            throw GameException.notFound("REPORT_NOT_FOUND", "Relatório não encontrado.");
+        }
+        GameTribeMember member = memberRepository.findById(me.getId())
+                .orElseThrow(() -> GameException.conflict("CHAT_NO_TRIBE", "Entre numa tribo para compartilhar relatórios."));
+        if (sharedReportRepository.existsByTribeIdAndSourceReportId(member.getTribeId(), report.getId())) {
+            throw GameException.conflict("REPORT_ALREADY_SHARED", "Este relatório já foi compartilhado com a tribo.");
+        }
+        String body = clean(comment);
+        if (body.isEmpty()) {
+            body = "Compartilhou um relatório.";
+        }
+        checkCooldown(me);
+        GameSharedReport shared = sharedReportRepository.save(GameSharedReport.builder()
+                .tribeId(member.getTribeId())
+                .sharedBy(me.getId())
+                .sourceReportId(report.getId())
+                .kind(report.getKind())
+                .title(report.getTitle())
+                .payload(report.getPayload())
+                .eventAt(report.getEventAt())
+                .sharedAt(access.now())
+                .build());
+        return toResponses(List.of(write(me, member, body, shared.getId())), me).get(0);
+    }
+
+    /** A report shared in your tribe's chat. Only current members can open it. */
+    @Transactional(readOnly = true)
+    public SharedReportResponse sharedReport(String authorizationHeader, UUID worldId, UUID sharedId) {
+        GamePlayer me = player(authorizationHeader, worldId);
+        UUID tribeId = memberRepository.findById(me.getId()).map(GameTribeMember::getTribeId).orElse(null);
+        GameSharedReport shared = sharedReportRepository.findById(sharedId)
+                .filter(report -> report.getTribeId().equals(tribeId))
+                .orElseThrow(() -> GameException.notFound("SHARED_REPORT_NOT_FOUND", "Relatório não encontrado na sua tribo."));
+        String sharedBy = shared.getSharedBy() == null ? null
+                : playerRepository.findById(shared.getSharedBy()).map(GamePlayer::getName).orElse(null);
+        return new SharedReportResponse(shared.getId(), shared.getKind(), shared.getTitle(), shared.getEventAt(),
+                objectMapper.readTree(shared.getPayload()), sharedBy, shared.getSharedAt());
+    }
+
+    private void checkCooldown(GamePlayer me) {
         Instant now = access.now();
         chatRepository.findFirstByPlayerIdOrderByIdDesc(me.getId())
                 .filter(last -> last.getCreatedAt().plus(COOLDOWN).isAfter(now))
                 .ifPresent(last -> {
                     throw GameException.conflict("CHAT_TOO_FAST", "Calma: espere um instante antes de mandar outra mensagem.");
                 });
+    }
+
+    private GameTribeChatMessage write(GamePlayer me, GameTribeMember member, String body, UUID sharedReportId) {
+        if (sharedReportId == null) {
+            checkCooldown(me);
+        }
         GameTribeChatMessage saved = chatRepository.save(GameTribeChatMessage.builder()
                 .tribeId(member.getTribeId())
                 .playerId(me.getId())
                 .body(body)
-                .createdAt(now)
+                .createdAt(access.now())
+                .sharedReportId(sharedReportId)
                 .build());
         // Your own line counts as read.
         member.setChatReadId(saved.getId());
-        return toResponses(List.of(saved), me).get(0);
+        return saved;
     }
 
     /** Marks everything up to this line as seen (never moves backwards). */
@@ -131,11 +202,16 @@ public class TribeChatService {
         Map<UUID, GamePlayer> authors = playerRepository.findAllById(lines.stream()
                         .map(GameTribeChatMessage::getPlayerId).filter(java.util.Objects::nonNull).distinct().toList())
                 .stream().collect(Collectors.toMap(GamePlayer::getId, Function.identity()));
+        Map<UUID, GameSharedReport> reports = sharedReportRepository.findAllById(lines.stream()
+                        .map(GameTribeChatMessage::getSharedReportId).filter(java.util.Objects::nonNull).distinct().toList())
+                .stream().collect(Collectors.toMap(GameSharedReport::getId, Function.identity()));
         return lines.stream().map(line -> {
             GamePlayer author = line.getPlayerId() == null ? null : authors.get(line.getPlayerId());
+            GameSharedReport report = line.getSharedReportId() == null ? null : reports.get(line.getSharedReportId());
             return new ChatMessageResponse(line.getId(), line.getPlayerId(),
                     author == null ? null : author.getName(), line.getBody(), line.getPlayerId() == null,
-                    me.getId().equals(line.getPlayerId()), line.getCreatedAt());
+                    me.getId().equals(line.getPlayerId()), line.getCreatedAt(),
+                    report == null ? null : new SharedReportRef(report.getId(), report.getKind(), report.getTitle()));
         }).toList();
     }
 }

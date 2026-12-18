@@ -23,7 +23,27 @@ public final class TribeChatDtos {
             String body,
             boolean system,
             boolean mine,
-            Instant createdAt
+            Instant createdAt,
+            /** The report shared with this line, or null. */
+            SharedReportRef report
+    ) {
+    }
+
+    public record SharedReportRef(UUID id, String kind, String title) {
+    }
+
+    public record ShareReportRequest(@Size(max = 500) String comment) {
+    }
+
+    public record SharedReportResponse(
+            UUID id,
+            String kind,
+            String title,
+            Instant eventAt,
+            Object payload,
+            /** Null when that player has left the world. */
+            String sharedBy,
+            Instant sharedAt
     ) {
     }
 

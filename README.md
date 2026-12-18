@@ -559,3 +559,19 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   - Até 20 por jogador: `PRESET_LIMIT` (409).
   - A predefinição de outro jogador responde `PRESET_NOT_FOUND` (404).
 - A predefinição só preenche o formulário: o envio continua passando pelas regras normais da Praça.
+
+## 30. Compartilhar relatórios com a tribo
+
+- `POST /api/v1/game/reports/{reportId}/share` com `{ "comment" }` (opcional) publica um dos seus
+  relatórios no chat da tribo (201). A resposta é a linha do chat.
+  - A tribo guarda uma cópia do relatório. Ela continua abrindo mesmo se o dono apagar o original
+    ou sair da tribo.
+  - Sem comentário, a linha diz "Compartilhou um relatório.".
+  - O mesmo relatório só pode ser compartilhado uma vez por tribo: `REPORT_ALREADY_SHARED` (409).
+  - Só relatórios seus: os de outro jogador respondem `REPORT_NOT_FOUND` (404).
+  - Sem tribo responde `CHAT_NO_TRIBE` (409). Vale o mesmo limite de uma linha por segundo do chat.
+- As linhas do chat trazem `report: { id, kind, title }` quando têm um relatório, ou `null`.
+- `GET /api/v1/game/worlds/{worldId}/shared-reports/{id}` abre o relatório compartilhado, no mesmo
+  formato de `GET /reports/{id}`, mais `sharedBy` e `sharedAt`.
+  - Só membros atuais da tribo: os demais recebem `SHARED_REPORT_NOT_FOUND` (404).
+  - A tribo desfeita apaga as cópias.
