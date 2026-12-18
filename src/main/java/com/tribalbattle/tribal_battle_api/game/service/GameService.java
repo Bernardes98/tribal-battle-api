@@ -13,6 +13,8 @@ import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.NextLevelResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.PlayerResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.PopulationResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ProductionRates;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.TribeBonusResponse;
+import com.tribalbattle.tribal_battle_api.game.rules.TribeSkill;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.RecruitOptionResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.RecruitOrderResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ResourceAmounts;
@@ -530,7 +532,12 @@ public class GameService {
                         village.getWounded().stream()
                                 .map(group -> new WoundedResponse(group.getUnit().name(), group.getUnit().label(),
                                         group.getAmount(), group.getHealsAt()))
-                                .toList())
+                                .toList()),
+                new TribeBonusResponse(
+                        village.getTribeHarvest(), village.getTribeDefense(), village.getTribeAttack(),
+                        TribeSkill.HARVEST.bonus(village.getTribeHarvest()),
+                        TribeSkill.DEFENSE.bonus(village.getTribeDefense()),
+                        TribeSkill.ATTACK.bonus(village.getTribeAttack()))
         );
     }
 

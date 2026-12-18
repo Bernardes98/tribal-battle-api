@@ -693,3 +693,10 @@ Os membros doam recursos ao tesouro da tribo; o fundador e os líderes usam o te
 
 - Os níveis ficam copiados em cada aldeia (`tribe_harvest`, `tribe_defense`, `tribe_attack`) e são atualizados quando a habilidade sobe, quando alguém entra, sai ou é expulso, quando a tribo acaba, numa conquista e numa aldeia nova. A produção até esse momento segue a taxa antiga.
 - Doações e compras aparecem no chat da tribo.
+
+## 38. Bônus da tribo na aldeia e no simulador
+
+- `GET /api/v1/game/villages/{id}` traz `tribeBonus`: `harvestLevel`, `defenseLevel`, `attackLevel` e os bônus como fração (`harvest`, `defense`, `attack`; 0,06 = +6%). A produção da resposta já inclui a Colheita farta.
+- `POST /api/v1/game/simulate` aceita `attackTribe` e `defenseTribe` (0 a 5; ausentes contam como 0), somados à Forja como na batalha de verdade.
+- `GET /api/v1/game/villages/{id}/simulate/prefill` traz `attackTribe` (Fúria da tribo da sua tribo) e `defenseTribe` (Escudos unidos da tribo do alvo; 0 para bárbaras).
+- O painel de pesquisas mostra só o bônus da Forja; o da tribo aparece à parte.

@@ -115,6 +115,16 @@ class TribeSkillIntegrationTest {
         assertThat(village(recruit).getTribeHarvest()).isEqualTo(1);
         double after = json(perform(get("/api/v1/game/villages/" + recruit.villageId()), recruit)).get("production").get("wood").asDouble();
         assertThat(after).isGreaterThan(before);
+        JsonNode bonus = json(perform(get("/api/v1/game/villages/" + recruit.villageId()), recruit)).get("tribeBonus");
+        assertThat(bonus.get("harvestLevel").asInt()).isEqualTo(1);
+        assertThat(bonus.get("defenseLevel").asInt()).isEqualTo(1);
+        assertThat(bonus.get("attackLevel").asInt()).isZero();
+        assertThat(bonus.get("harvest").asDouble()).isEqualTo(0.03);
+        assertThat(bonus.get("defense").asDouble()).isEqualTo(0.02);
+        JsonNode prefill = json(perform(get("/api/v1/game/villages/" + founder.villageId() + "/simulate/prefill")
+                .param("target", recruit.villageId()), founder).andExpect(status().isOk()));
+        assertThat(prefill.get("attackTribe").asInt()).isZero();
+        assertThat(prefill.get("defenseTribe").asInt()).isEqualTo(1);
 
         perform(post("/api/v1/game/tribes/" + tribeId + "/leave"), recruit).andExpect(status().is2xxSuccessful());
         GameVillage left = village(recruit);

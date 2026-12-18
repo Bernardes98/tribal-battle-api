@@ -54,7 +54,9 @@ public class SimulatorService {
                 request.morale() / 100.0,
                 request.night(),
                 item(request.attackerItem()),
-                item(request.defenderItem()));
+                item(request.defenderItem()),
+                request.attackTribe() == null ? 0 : request.attackTribe(),
+                request.defenseTribe() == null ? 0 : request.defenseTribe());
         if (setup.attackers().isEmpty()) {
             throw GameException.badRequest("SIM_NO_ATTACKERS", "Coloque ao menos uma tropa no ataque.");
         }
@@ -110,6 +112,7 @@ public class SimulatorService {
         return new SimulationPrefill(
                 attackers,
                 origin.researchLevel(Technology.ARMS),
+                origin.getTribeAttack(),
                 origin.unitCount(UnitType.HERO) > 0 && player.getHeroItem() != null ? player.getHeroItem().name() : null,
                 (int) Math.round(morale * 100),
                 NightAndMorale.nightFactor(context.now(), barbarian) > 1,
@@ -119,6 +122,7 @@ public class SimulatorService {
                 barbarian,
                 defenders,
                 wall,
+                target.getTribeDefense(),
                 intelAt);
     }
 

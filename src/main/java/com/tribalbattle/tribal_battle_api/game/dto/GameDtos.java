@@ -203,8 +203,13 @@ public final class GameDtos {
             List<UnitStockResponse> units,
             List<RecruitOptionResponse> recruitOptions,
             List<RecruitOrderResponse> recruitQueue,
-            HospitalResponse hospital
+            HospitalResponse hospital,
+            TribeBonusResponse tribeBonus
     ) {
+    }
+
+    /** Tribe skill levels that help this village, and their bonuses as fractions (0.06 = +6%). */
+    public record TribeBonusResponse(int harvestLevel, int defenseLevel, int attackLevel, double harvest, double defense, double attack) {
     }
 
     /** Healing House: beds (in population) and the wounded resting there. */

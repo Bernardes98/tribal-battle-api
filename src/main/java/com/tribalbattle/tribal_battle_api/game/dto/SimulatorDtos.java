@@ -23,7 +23,10 @@ public final class SimulatorDtos {
             @Min(30) @Max(100) int morale,
             boolean night,
             String attackerItem,
-            String defenderItem
+            String defenderItem,
+            /** Tribe skill levels (Fúria da tribo / Escudos unidos); null counts as 0. */
+            @Min(0) @Max(5) Integer attackTribe,
+            @Min(0) @Max(5) Integer defenseTribe
     ) {
     }
 
@@ -55,6 +58,8 @@ public final class SimulatorDtos {
     public record SimulationPrefill(
             Map<String, Integer> attackers,
             int attackResearch,
+            /** Fúria da tribo level of your tribe. */
+            int attackTribe,
             String attackerItem,
             int morale,
             boolean night,
@@ -65,6 +70,8 @@ public final class SimulatorDtos {
             /** From your latest report on this village, or empty. */
             Map<String, Integer> defenders,
             Integer wall,
+            /** Escudos unidos level of the target's tribe (0 for barbarians). */
+            int defenseTribe,
             /** When that report happened, or null when you know nothing. */
             Instant intelAt
     ) {

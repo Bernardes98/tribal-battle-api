@@ -29,7 +29,10 @@ public final class BattleSimulator {
             /** Item of the attacking hero; only counts when a hero attacks. */
             HeroItem attackerItem,
             /** Item of a defending hero; only counts when a hero defends. */
-            HeroItem defenderItem
+            HeroItem defenderItem,
+            /** Tribe skill levels: Fúria da tribo for the attacker, Escudos unidos for the defender. */
+            int attackTribe,
+            int defenseTribe
     ) {
     }
 
@@ -78,8 +81,8 @@ public final class BattleSimulator {
         }
         CombatResolver.Outcome outcome = CombatResolver.resolve(setup.attackers(), setup.defenders(), setup.wall(), luck,
                 new CombatResolver.Modifiers(
-                        Technology.ARMS_PER_LEVEL * setup.attackResearch(),
-                        Technology.ARMOR_PER_LEVEL * setup.defenseResearch(),
+                        Technology.ARMS_PER_LEVEL * setup.attackResearch() + TribeSkill.ATTACK.bonus(setup.attackTribe()),
+                        Technology.ARMOR_PER_LEVEL * setup.defenseResearch() + TribeSkill.DEFENSE.bonus(setup.defenseTribe()),
                         unitAttack, unitDefense, ramFactor, setup.morale(),
                         setup.night() ? NightAndMorale.NIGHT_DEFENSE : 1));
 

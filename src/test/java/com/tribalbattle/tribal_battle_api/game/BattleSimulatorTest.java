@@ -15,7 +15,7 @@ class BattleSimulatorTest {
 
     private static BattleSimulator.Setup setup(Map<UnitType, Integer> attackers, Map<UnitType, Integer> defenders, int wall,
                                                boolean night, HeroItem attackerItem) {
-        return new BattleSimulator.Setup(attackers, defenders, wall, 0, 0, 1, night, attackerItem, null);
+        return new BattleSimulator.Setup(attackers, defenders, wall, 0, 0, 1, night, attackerItem, null, 0, 0);
     }
 
     @Test
@@ -43,6 +43,17 @@ class BattleSimulatorTest {
         assertThat(result.carry()).isPositive();
         assertThat(result.attackerSurvivors().get(UnitType.RAIDER) + result.attackerLost().getOrDefault(UnitType.RAIDER, 0))
                 .isEqualTo(300);
+    }
+
+    @Test
+    void tribeSkillsAddAttackAndDefense() {
+        Map<UnitType, Integer> attackers = Map.of(UnitType.RAIDER, 100);
+        Map<UnitType, Integer> defenders = Map.of(UnitType.LANCER, 60);
+        BattleSimulator.Result plain = BattleSimulator.run(setup(attackers, defenders, 0, false, null), "x", 0);
+        BattleSimulator.Result tribe = BattleSimulator.run(
+                new BattleSimulator.Setup(attackers, defenders, 0, 0, 0, 1, false, null, null, 5, 5), "x", 0);
+        assertThat(tribe.attackPower()).isCloseTo(plain.attackPower() * 1.10, org.assertj.core.data.Offset.offset(0.5));
+        assertThat(tribe.defensePower()).isGreaterThan(plain.defensePower());
     }
 
     @Test
