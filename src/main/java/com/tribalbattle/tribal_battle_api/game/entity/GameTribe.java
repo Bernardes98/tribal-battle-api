@@ -41,6 +41,23 @@ public class GameTribe {
     @Column(nullable = false, length = 2000)
     private String description;
 
+    /** Resources donated by members and not yet spent on skills. */
+    @Builder.Default
+    @Column(nullable = false)
+    private long treasury = 0;
+
+    @Builder.Default
+    @Column(name = "skill_harvest", nullable = false)
+    private int skillHarvest = 0;
+
+    @Builder.Default
+    @Column(name = "skill_defense", nullable = false)
+    private int skillDefense = 0;
+
+    @Builder.Default
+    @Column(name = "skill_attack", nullable = false)
+    private int skillAttack = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

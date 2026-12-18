@@ -103,8 +103,8 @@ public class ResearchService {
                 ))
                 .toList();
         ResearchBonuses bonuses = new ResearchBonuses(
-                VillageEngine.attackBonus(village),
-                VillageEngine.defenseBonus(village),
+                Technology.ARMS_PER_LEVEL * village.researchLevel(Technology.ARMS),
+                Technology.ARMOR_PER_LEVEL * village.researchLevel(Technology.ARMOR),
                 Technology.HARVEST_PER_LEVEL * village.researchLevel(Technology.HARVEST),
                 Technology.GRANARY_PER_LEVEL * village.researchLevel(Technology.GRANARY),
                 1 - VillageEngine.travelFactor(village),

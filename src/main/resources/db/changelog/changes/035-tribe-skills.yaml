@@ -1,0 +1,22 @@
+databaseChangeLog:
+  - changeSet:
+      id: 035-tribe-skills
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_tribe
+            columns:
+              - column: { name: treasury, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: skill_harvest, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: skill_defense, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: skill_attack, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - addColumn:
+            tableName: game_tribe_member
+            columns:
+              - column: { name: donated, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - addColumn:
+            tableName: game_village
+            columns:
+              - column: { name: tribe_harvest, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: tribe_defense, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: tribe_attack, type: INT, defaultValueNumeric: 0, constraints: { nullable: false } }

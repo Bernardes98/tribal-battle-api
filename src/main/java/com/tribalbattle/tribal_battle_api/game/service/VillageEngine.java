@@ -10,6 +10,7 @@ import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.QueueType;
 import com.tribalbattle.tribal_battle_api.game.rules.Resources;
 import com.tribalbattle.tribal_battle_api.game.rules.Technology;
+import com.tribalbattle.tribal_battle_api.game.rules.TribeSkill;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
 
 import java.time.Duration;
@@ -144,7 +145,8 @@ public final class VillageEngine {
 
     public static double productionPerHour(GameVillage village, BuildingType building, double worldSpeed) {
         return GameFormulas.productionPerHour(village.level(building), worldSpeed)
-                * (1 + Technology.HARVEST_PER_LEVEL * village.researchLevel(Technology.HARVEST));
+                * (1 + Technology.HARVEST_PER_LEVEL * village.researchLevel(Technology.HARVEST)
+                        + TribeSkill.HARVEST.bonus(village.getTribeHarvest()));
     }
 
     public static long storageCapacity(GameVillage village) {
@@ -159,12 +161,12 @@ public final class VillageEngine {
 
     /** Extra attack (0.05 = +5%) of troops sent from this village. */
     public static double attackBonus(GameVillage village) {
-        return Technology.ARMS_PER_LEVEL * village.researchLevel(Technology.ARMS);
+        return Technology.ARMS_PER_LEVEL * village.researchLevel(Technology.ARMS) + TribeSkill.ATTACK.bonus(village.getTribeAttack());
     }
 
     /** Extra defense of every troop defending this village. */
     public static double defenseBonus(GameVillage village) {
-        return Technology.ARMOR_PER_LEVEL * village.researchLevel(Technology.ARMOR);
+        return Technology.ARMOR_PER_LEVEL * village.researchLevel(Technology.ARMOR) + TribeSkill.DEFENSE.bonus(village.getTribeDefense());
     }
 
     /** Construction time of a level, with the hall bonus and the master builders' guild. */

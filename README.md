@@ -676,3 +676,20 @@ Divide madeira, pedra e ferro entre as aldeias do jogador com um clique, usando 
   - as aldeias com mais sobra enviam primeiro, sempre para os destinos mais próximos;
   - cada mercador leva 1000; a carga é reduzida quando faltam mercadores;
   - viagens com menos de 300 recursos são ignoradas.
+
+## 37. Habilidades da tribo
+
+Os membros doam recursos ao tesouro da tribo; o fundador e os líderes usam o tesouro para subir habilidades que valem para todas as aldeias de todos os membros.
+
+- `GET /api/v1/game/tribes/{tribeId}/skills` (só membros): tesouro, níveis, custo do próximo nível, bônus atual e a lista de quem mais doou.
+- `POST /api/v1/game/tribes/{tribeId}/donations` com `{ villageId, wood, stone, iron }`: os recursos saem da aldeia e entram no tesouro. Mínimo de 100 (`TRIBE_DONATION_TOO_SMALL`); sem estoque, `NOT_ENOUGH_RESOURCES`.
+- `POST /api/v1/game/tribes/{tribeId}/skills/{skill}/upgrade` (fundador e líderes): gasta o tesouro no próximo nível. Erros: `TRIBE_NOT_LEADER`, `TRIBE_SKILL_UNKNOWN`, `TRIBE_SKILL_MAX`, `TRIBE_TREASURY_LOW`.
+
+| Habilidade | Efeito por nível | Custo do nível n | Máximo |
+| --- | --- | --- | --- |
+| `HARVEST` Colheita farta | +3% de produção | 20.000 × n | 5 |
+| `DEFENSE` Escudos unidos | +2% de defesa das tropas na aldeia | 15.000 × n | 5 |
+| `ATTACK` Fúria da tribo | +2% de ataque das tropas enviadas | 15.000 × n | 5 |
+
+- Os níveis ficam copiados em cada aldeia (`tribe_harvest`, `tribe_defense`, `tribe_attack`) e são atualizados quando a habilidade sobe, quando alguém entra, sai ou é expulso, quando a tribo acaba, numa conquista e numa aldeia nova. A produção até esse momento segue a taxa antiga.
+- Doações e compras aparecem no chat da tribo.

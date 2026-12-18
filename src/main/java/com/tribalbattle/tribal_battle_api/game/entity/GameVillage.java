@@ -91,6 +91,19 @@ public class GameVillage {
     @Column(nullable = false)
     private Integer coins = 0;
 
+    /** Tribe skill levels of the owner's tribe, copied here so production and combat stay simple. */
+    @Builder.Default
+    @Column(name = "tribe_harvest", nullable = false)
+    private Integer tribeHarvest = 0;
+
+    @Builder.Default
+    @Column(name = "tribe_defense", nullable = false)
+    private Integer tribeDefense = 0;
+
+    @Builder.Default
+    @Column(name = "tribe_attack", nullable = false)
+    private Integer tribeAttack = 0;
+
     @Column(name = "resources_updated_at", nullable = false)
     private Instant resourcesUpdatedAt;
 

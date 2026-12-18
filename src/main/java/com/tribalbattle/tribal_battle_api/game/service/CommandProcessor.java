@@ -79,6 +79,7 @@ public class CommandProcessor {
     private final FarmResultRepository farmResultRepository;
     private final TransactionTemplate transactionTemplate;
     private final TribeChatLog tribeChat;
+    private final TribeBonusSync bonusSync;
     private final ReentrantLock lock = new ReentrantLock();
 
     /** Luck source; replaceable in tests. */
@@ -98,9 +99,11 @@ public class CommandProcessor {
             GamePlayerItemRepository itemRepository,
             FarmResultRepository farmResultRepository,
             PlatformTransactionManager transactionManager,
-            TribeChatLog tribeChat
+            TribeChatLog tribeChat,
+            TribeBonusSync bonusSync
     ) {
         this.tribeChat = tribeChat;
+        this.bonusSync = bonusSync;
         this.farmResultRepository = farmResultRepository;
         this.featRecorder = featRecorder;
         this.itemRepository = itemRepository;
@@ -516,6 +519,7 @@ public class CommandProcessor {
      */
     private void conquer(GameVillage target, GameVillage origin) {
         target.setPlayerId(origin.getPlayerId());
+        TribeBonusSync.apply(target, bonusSync.levels(origin.getPlayerId()));
         target.getBuildOrders().clear();
         target.getRecruitOrders().clear();
         target.getWounded().clear();

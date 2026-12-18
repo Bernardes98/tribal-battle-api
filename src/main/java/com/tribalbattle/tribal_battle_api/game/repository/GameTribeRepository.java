@@ -6,6 +6,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.UUID;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.Optional;
+
 public interface GameTribeRepository extends JpaRepository<GameTribe, UUID> {
 
     boolean existsByWorldIdAndTagIgnoreCase(UUID worldId, String tag);
@@ -13,4 +19,9 @@ public interface GameTribeRepository extends JpaRepository<GameTribe, UUID> {
     boolean existsByWorldIdAndNameIgnoreCase(UUID worldId, String name);
 
     List<GameTribe> findAllByWorldId(UUID worldId);
+
+    /** Locks the row: donations and skill purchases change the treasury. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from GameTribe t where t.id = :id")
+    Optional<GameTribe> lockById(@Param("id") UUID id);
 }

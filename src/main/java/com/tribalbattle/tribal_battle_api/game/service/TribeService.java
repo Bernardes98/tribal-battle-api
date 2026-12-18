@@ -60,6 +60,7 @@ public class TribeService {
     private final GameTribeRelationRepository relationRepository;
     private final MessageService messageService;
     private final TribeChatLog tribeChat;
+    private final TribeBonusSync bonusSync;
     private final GamePlayerFeatRepository featRepository;
     private final PointsHistoryService pointsHistory;
 
@@ -106,6 +107,8 @@ public class TribeService {
                 .joinedAt(access.now())
                 .build());
         inviteRepository.deleteAllByPlayerId(me.getId());
+        memberRepository.flush();
+        syncBonuses(tribe.getWorldId(), List.of(me.getId()));
         // Your own line is not news to you.
         founder.setChatReadId(tribeChat.system(tribe.getId(), me.getName() + " fundou a tribo [" + tag + "]."));
         return tribe(tribe.getId(), me);
@@ -136,6 +139,7 @@ public class TribeService {
                 .orElseThrow(() -> GameException.notFound("TRIBE_NOT_MEMBER", "Você não é membro desta tribo."));
         memberRepository.delete(member);
         memberRepository.flush();
+        syncBonuses(tribe.getWorldId(), List.of(me.getId()));
 
         List<GameTribeMember> rest = memberRepository.findAllByTribeId(tribeId);
         if (rest.isEmpty()) {
@@ -201,6 +205,8 @@ public class TribeService {
                 .joinedAt(access.now())
                 .build());
         inviteRepository.deleteAllByPlayerId(me.getId());
+        memberRepository.flush();
+        syncBonuses(tribe.getWorldId(), List.of(me.getId()));
         // A newcomer starts at their own welcome line: older talk stays readable but is not "new".
         member.setChatReadId(tribeChat.system(tribe.getId(), me.getName() + " entrou na tribo. Boas-vindas!"));
         return tribe(tribe.getId(), me);
@@ -258,6 +264,7 @@ public class TribeService {
         }
         memberRepository.delete(member);
         memberRepository.flush();
+        syncBonuses(manager.tribe().getWorldId(), List.of(playerId));
         playerRepository.findById(playerId).ifPresent(kicked ->
                 tribeChat.system(tribeId, kicked.getName() + " foi expulso da tribo por " + manager.player().getName() + "."));
         return tribe(tribeId, manager.player());
@@ -419,6 +426,10 @@ public class TribeService {
     private record Manager(GamePlayer player, GameTribe tribe, GameTribeMember member) {
     }
 
+    private void syncBonuses(UUID worldId, List<UUID> playerIds) {
+        bonusSync.refresh(access.requireWorld(worldId), playerIds, access.now());
+    }
+
     private Manager manager(String authorizationHeader, UUID tribeId) {
         GameTribe tribe = requireTribe(tribeId);
         GamePlayer me = me(authorizationHeader, tribe.getWorldId());
@@ -449,7 +460,10 @@ public class TribeService {
 
     private void delete(GameTribe tribe) {
         messageService.deleteForum(tribe.getId());
-        memberRepository.deleteAll(memberRepository.findAllByTribeId(tribe.getId()));
+        List<GameTribeMember> members = memberRepository.findAllByTribeId(tribe.getId());
+        memberRepository.deleteAll(members);
+        memberRepository.flush();
+        syncBonuses(tribe.getWorldId(), members.stream().map(GameTribeMember::getPlayerId).toList());
         inviteRepository.deleteAllByTribeId(tribe.getId());
         relationRepository.deleteAllByTribeId(tribe.getId());
         relationRepository.deleteAllByOtherTribeId(tribe.getId());

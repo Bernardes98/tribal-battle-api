@@ -62,6 +62,7 @@ public class GameService {
     private final GameVillageRepository villageRepository;
     private final EmissaryPricing emissaryPricing;
     private final Clock gameClock;
+    private final TribeBonusSync bonusSync;
 
     /** Beginner protection at speed 1; divided by the world speed. Zero turns it off. */
     @org.springframework.beans.factory.annotation.Value("${app.game.beginner-protection:P3D}")
@@ -166,6 +167,7 @@ public class GameService {
                 .y(position[1])
                 .build();
         VillageEngine.initialize(village, gameClock.instant());
+        TribeBonusSync.apply(village, bonusSync.levels(player.getId()));
         villageRepository.save(village);
         spawnBarbarians(world, position[0], position[1]);
         if (!beginnerProtection.isZero()) {

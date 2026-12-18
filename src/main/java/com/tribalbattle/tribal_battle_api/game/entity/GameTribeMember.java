@@ -50,6 +50,11 @@ public class GameTribeMember {
     @Column(name = "chat_read_id", nullable = false)
     private long chatReadId = 0;
 
+    /** Resources this member has given to the tribe treasury. */
+    @Builder.Default
+    @Column(nullable = false)
+    private long donated = 0;
+
     public boolean canManage() {
         return role == Role.FOUNDER || role == Role.LEADER;
     }
