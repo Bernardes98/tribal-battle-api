@@ -761,3 +761,18 @@ Envios automáticos e repetidos de recursos entre as aldeias do próprio jogador
 - Cada rota guarda `lastStatus`, `lastRunAt` e `lastSent`. Os envios contam para as missões de mercado.
 - Se uma das aldeias muda de dono, a rota é apagada. Ao retomar uma rota pausada, ela roda na hora.
 - Erros: `ROUTE_VILLAGES`, `ROUTE_AMOUNT`, `ROUTE_INTERVAL`, `ROUTE_LIMIT`, `ROUTE_NOT_FOUND`.
+
+## 43. Envio agendado
+
+Ataques e apoios que o servidor envia sozinho na hora escolhida.
+
+- `POST /api/v1/game/villages/{villageId}/scheduled-commands` com `{ targetVillageId, type, units, trebuchetTarget, sendAt }` ou, em vez de `sendAt`, `arriveAt`. Com `arriveAt`, a saída é calculada pela unidade mais lenta.
+  - A saída precisa estar entre 10 s e 7 dias no futuro.
+  - Cada jogador pode ter até 50 envios pendentes.
+  - Na hora de agendar, valem as mesmas regras de alvo do envio normal: mesma aldeia, aldeia própria, apoio a bárbaros.
+- `GET /api/v1/game/worlds/{worldId}/scheduled-commands` devolve:
+  - `pending`: os envios que ainda vão sair, do mais próximo ao mais distante;
+  - `recent`: os últimos 20 que saíram (`SENT`) ou falharam (`FAILED`, com `error`).
+- `DELETE /api/v1/game/worlds/{worldId}/scheduled-commands/{id}` cancela um envio pendente.
+- A cada `app.game.scheduler.scheduled-command-delay-ms` (1 s), os envios vencidos saem pelo mesmo caminho do envio normal (`WarService.dispatch`). Por isso valem as tropas que estiverem na aldeia naquele momento, a proteção de iniciante, as férias e o fim do mundo. Se algo impedir, o envio fica `FAILED` com o motivo, por exemplo "Tropas insuficientes na aldeia.".
+- Erros: `SCHEDULE_TARGET`, `SCHEDULE_TIME`, `SCHEDULE_TOO_SOON`, `SCHEDULE_TOO_FAR`, `SCHEDULE_LIMIT`, `SCHEDULE_NOT_FOUND`, `SCHEDULE_NOT_PENDING`, além dos erros de envio (`COMMAND_*`).

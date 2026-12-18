@@ -95,3 +95,5 @@ databaseChangeLog:
       file: db/changelog/changes/038-missions.yaml
   - include:
       file: db/changelog/changes/039-trade-routes.yaml
+  - include:
+      file: db/changelog/changes/040-scheduled-commands.yaml

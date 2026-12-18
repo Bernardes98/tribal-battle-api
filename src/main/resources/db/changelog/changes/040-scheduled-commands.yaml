@@ -1,0 +1,71 @@
+databaseChangeLog:
+  - changeSet:
+      id: 040-scheduled-commands
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_scheduled_command
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_scheduled_command } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: origin_village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: target_village_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: type, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: trebuchet_target, type: VARCHAR(30) }
+              - column: { name: send_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: arrive_at, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: status, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: error, type: VARCHAR(200) }
+              - column: { name: command_id, type: UUID }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: version, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_scheduled_command_player
+            baseTableName: game_scheduled_command
+            baseColumnNames: player_id
+            referencedTableName: game_player
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            constraintName: fk_game_scheduled_command_origin
+            baseTableName: game_scheduled_command
+            baseColumnNames: origin_village_id
+            referencedTableName: game_village
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            constraintName: fk_game_scheduled_command_target
+            baseTableName: game_scheduled_command
+            baseColumnNames: target_village_id
+            referencedTableName: game_village
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: game_scheduled_command
+            indexName: idx_game_scheduled_command_player
+            columns:
+              - column: { name: player_id }
+        - createIndex:
+            tableName: game_scheduled_command
+            indexName: idx_game_scheduled_command_due
+            columns:
+              - column: { name: status }
+              - column: { name: send_at }
+        - createTable:
+            tableName: game_scheduled_command_unit
+            columns:
+              - column: { name: scheduled_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: unit, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: amount, type: INTEGER, constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: game_scheduled_command_unit
+            columnNames: scheduled_id, unit
+            constraintName: pk_game_scheduled_command_unit
+        - addForeignKeyConstraint:
+            constraintName: fk_game_scheduled_command_unit
+            baseTableName: game_scheduled_command_unit
+            baseColumnNames: scheduled_id
+            referencedTableName: game_scheduled_command
+            referencedColumnNames: id
+            onDelete: CASCADE
