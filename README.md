@@ -962,3 +962,10 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
   - `RESOLVED`: 30 minutos depois do último ataque visto chegar, se nada mais estiver vindo (ou 30 minutos depois do pedido, se nunca houve ataque);
   - `STALE`: quando a aldeia muda de dono ou o dono sai da tribo.
 - Guardado na tabela `game_support_request` (migração 051).
+
+## 55. Mapa político
+
+- `GET /api/v1/game/worlds/{worldId}/political` devolve tudo o que o mapa político do mundo precisa numa resposta só:
+  - `tribes`: as tribos com aldeias, da maior para a menor em pontos, com aldeias, pontos e a relação vista da sua tribo (`MINE`, `ALLY`, `NAP`, `ENEMY` ou `null`);
+  - `villages`: cada aldeia de jogador como `{ x, y, tribe }`, em que `tribe` é a posição da tribo na lista, ou `-1` para jogador sem tribo. As aldeias bárbaras ficam de fora.
+- As cores das tribos não ficam no servidor. O front calcula cada cor a partir do id da tribo, então ela é a mesma para todos os jogadores.
