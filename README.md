@@ -811,3 +811,16 @@ As medalhas (seção 11) agora têm nível e cada uma libera um **título** que 
   - O limite é de 60 caracteres (erro `REPORT_SEARCH_TOO_LONG`).
 - **Navegação:** `GET /reports/{id}` traz `result`, `previousId` (o relatório mais antigo ao lado) e `nextId` (o mais novo), na mesma ordem da lista.
   - A ordem agora é por data e, no empate, por id. Relatórios do mesmo instante não pulam de lugar.
+
+## 46. Configurações e alertas
+
+As preferências de avisos, som e visual agora ficam na conta do jogador e valem em qualquer aparelho.
+
+- `GET /api/v1/game/worlds/{worldId}/settings` devolve:
+  - `attacks`, `tribe`, `expedition`, `chat`, `reports`, `builds`: quais avisos aparecem no jogo;
+  - `sound`: `OFF`, `ATTACKS` (só ataques) ou `ALL`;
+  - `reducedMotion`: animações reduzidas.
+- Valores padrão: todos os avisos ligados, menos relatórios e construções. Som desligado e animações normais.
+- `PUT` no mesmo caminho muda só os campos enviados. Um `sound` inválido dá erro `SETTINGS_SOUND` (400).
+- Guardado em `game_player.settings` como JSON (migração 044). Se o valor guardado não puder ser lido, valem os padrões.
+- A permissão de notificação do navegador depende de cada aparelho, por isso fica só no navegador.

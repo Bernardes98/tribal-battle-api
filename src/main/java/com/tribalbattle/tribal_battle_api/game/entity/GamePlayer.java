@@ -114,6 +114,10 @@ public class GamePlayer {
     @Column(length = 40)
     private String title;
 
+    /** Alert, sound and display preferences, as JSON; null = the defaults. */
+    @Column(length = 1000)
+    private String settings;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
