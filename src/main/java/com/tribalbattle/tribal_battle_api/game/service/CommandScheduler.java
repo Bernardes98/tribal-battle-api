@@ -25,6 +25,7 @@ public class CommandScheduler {
     private final Clock gameClock;
     private final DominationService domination;
     private final PointsHistoryService pointsHistory;
+    private final BuildTemplateRunner buildTemplates;
 
     @Scheduled(fixedDelayString = "${app.game.scheduler.delay-ms:1000}")
     public void tick() {
@@ -60,6 +61,15 @@ public class CommandScheduler {
             pointsHistory.snapshot(gameClock.instant());
         } catch (RuntimeException exception) {
             log.debug("Points history snapshot skipped", exception);
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${app.game.scheduler.template-delay-ms:20000}", initialDelayString = "${app.game.scheduler.template-initial-delay-ms:10000}")
+    public void buildTemplates() {
+        try {
+            buildTemplates.run(gameClock.instant());
+        } catch (RuntimeException exception) {
+            log.debug("Build templates skipped", exception);
         }
     }
 }

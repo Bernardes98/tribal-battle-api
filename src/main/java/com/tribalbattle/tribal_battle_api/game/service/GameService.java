@@ -271,7 +271,7 @@ public class GameService {
     }
 
     /** World speed for construction, boosted during the masons' festival. */
-    private static double buildSpeed(GameWorld world, Instant now) {
+    public static double buildSpeed(GameWorld world, Instant now) {
         return world.getSpeed() * WorldEvent.factor(WorldEvent.MASONS_FESTIVAL, world.getCreatedAt(), now);
     }
 

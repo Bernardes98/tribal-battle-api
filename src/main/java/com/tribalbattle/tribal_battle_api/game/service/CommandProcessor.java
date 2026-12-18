@@ -519,6 +519,7 @@ public class CommandProcessor {
      */
     private void conquer(GameVillage target, GameVillage origin) {
         target.setPlayerId(origin.getPlayerId());
+        target.setBuildTemplateId(null);
         TribeBonusSync.apply(target, bonusSync.levels(origin.getPlayerId()));
         target.getBuildOrders().clear();
         target.getRecruitOrders().clear();

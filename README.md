@@ -700,3 +700,18 @@ Os membros doam recursos ao tesouro da tribo; o fundador e os líderes usam o te
 - `POST /api/v1/game/simulate` aceita `attackTribe` e `defenseTribe` (0 a 5; ausentes contam como 0), somados à Forja como na batalha de verdade.
 - `GET /api/v1/game/villages/{id}/simulate/prefill` traz `attackTribe` (Fúria da tribo da sua tribo) e `defenseTribe` (Escudos unidos da tribo do alvo; 0 para bárbaras).
 - O painel de pesquisas mostra só o bônus da Forja; o da tribo aparece à parte.
+
+## 39. Modelos de construção
+
+Um modelo é uma ordem de construção ("Serraria 3, Argila 3, Armazém 6…") que qualquer aldeia do jogador pode seguir sozinha.
+
+- `GET /api/v1/game/worlds/{worldId}/build-templates`: os modelos, os edifícios para o editor e, para cada aldeia, o modelo que segue, o próximo passo, o motivo da espera (`QUEUE_FULL`, `RESOURCES`, `STORAGE`, `POPULATION`, `REQUIREMENTS`) e quantos passos já foram alcançados.
+- `POST` no mesmo caminho cria um modelo com `{ name, steps: [{ building, level }] }`; `PUT /{templateId}` altera; `DELETE /{templateId}` apaga e libera as aldeias.
+- `PUT /api/v1/game/worlds/{worldId}/build-templates/villages/{villageId}` com `{ templateId }` liga a aldeia ao modelo e já enfileira o que der; `templateId: null` desliga.
+- Regras:
+  - até 10 modelos por jogador, de 1 a 100 passos, nome de 1 a 30 letras;
+  - o próximo passo é o primeiro cujo nível a aldeia ainda não alcançou (fila incluída);
+  - se esse passo não puder começar, a aldeia espera; ela não pula para o seguinte, para manter a ordem;
+  - a cada 20 s (`app.game.scheduler.template-delay-ms`) o `BuildTemplateRunner` enche a fila das aldeias que seguem um modelo, uma aldeia por transação;
+  - uma aldeia conquistada deixa de seguir o modelo do dono anterior.
+- Erros: `TEMPLATE_NAME`, `TEMPLATE_STEPS`, `TEMPLATE_STEP_INVALID`, `TEMPLATE_LIMIT`, `TEMPLATE_NOT_FOUND`.

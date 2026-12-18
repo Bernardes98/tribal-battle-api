@@ -104,6 +104,10 @@ public class GameVillage {
     @Column(name = "tribe_attack", nullable = false)
     private Integer tribeAttack = 0;
 
+    /** Build template this village follows on its own, or null. */
+    @Column(name = "build_template_id")
+    private UUID buildTemplateId;
+
     @Column(name = "resources_updated_at", nullable = false)
     private Instant resourcesUpdatedAt;
 

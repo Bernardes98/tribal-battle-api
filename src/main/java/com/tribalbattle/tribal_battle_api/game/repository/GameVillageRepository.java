@@ -91,4 +91,12 @@ public interface GameVillageRepository extends JpaRepository<GameVillage, UUID> 
     @Query("select coalesce(sum(v.points), 0) from GameVillage v where v.playerId = :playerId and v.id <> :villageId")
     long totalPointsExcept(@org.springframework.data.repository.query.Param("playerId") UUID playerId,
                            @org.springframework.data.repository.query.Param("villageId") UUID villageId);
+
+    /** Villages that follow a build template, oldest checked first by id order. */
+    @org.springframework.data.jpa.repository.Query("select v.id from GameVillage v where v.buildTemplateId is not null and v.playerId is not null order by v.id")
+    List<UUID> findIdsFollowingTemplates(org.springframework.data.domain.Pageable page);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("update GameVillage v set v.buildTemplateId = null where v.buildTemplateId = :templateId")
+    int detachTemplate(@org.springframework.data.repository.query.Param("templateId") UUID templateId);
 }

@@ -1,0 +1,59 @@
+databaseChangeLog:
+  - changeSet:
+      id: 036-build-templates
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_build_template
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_build_template } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: name, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: version, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_build_template_player
+            baseTableName: game_build_template
+            baseColumnNames: player_id
+            referencedTableName: game_player
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: game_build_template
+            indexName: idx_game_build_template_player
+            columns:
+              - column: { name: player_id }
+        - createTable:
+            tableName: game_build_template_step
+            columns:
+              - column: { name: template_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: step_order, type: INT, constraints: { nullable: false } }
+              - column: { name: building, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: level, type: INT, constraints: { nullable: false } }
+        - addPrimaryKey:
+            constraintName: pk_game_build_template_step
+            tableName: game_build_template_step
+            columnNames: template_id, step_order
+        - addForeignKeyConstraint:
+            constraintName: fk_game_build_template_step_template
+            baseTableName: game_build_template_step
+            baseColumnNames: template_id
+            referencedTableName: game_build_template
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addColumn:
+            tableName: game_village
+            columns:
+              - column: { name: build_template_id, type: UUID }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_village_build_template
+            baseTableName: game_village
+            baseColumnNames: build_template_id
+            referencedTableName: game_build_template
+            referencedColumnNames: id
+            onDelete: SET NULL
+        - createIndex:
+            tableName: game_village
+            indexName: idx_game_village_build_template
+            columns:
+              - column: { name: build_template_id }
