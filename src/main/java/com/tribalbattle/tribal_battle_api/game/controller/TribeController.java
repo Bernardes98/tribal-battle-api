@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -59,12 +60,13 @@ public class TribeController {
     }
 
     @GetMapping("/worlds/{worldId}/ranking")
-    @Operation(summary = "Player and tribe rankings")
+    @Operation(summary = "Player and tribe rankings, for the whole world or one continent (continent=K45)")
     public RankingResponse ranking(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @PathVariable UUID worldId
+            @PathVariable UUID worldId,
+            @RequestParam(required = false) String continent
     ) {
-        return service.ranking(authorization, worldId);
+        return service.ranking(authorization, worldId, continent);
     }
 
     @GetMapping("/players/{playerId}")

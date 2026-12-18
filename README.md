@@ -928,3 +928,17 @@ Cada tribo tem uma linha do tempo com o que aconteceu nela, gravada no momento e
   - **Habilidades:** `SKILL`, quando um líder sobe uma habilidade com o tesouro, com o custo.
 - Promoções e rebaixamentos também passam a aparecer no chat da tribo.
 - Guardado na tabela `game_tribe_event` (migração 050). Ela é apagada junto com a tribo.
+
+## 53. Continentes e ranking por continente
+
+O mapa é dividido em continentes de 100 × 100 campos. O nome vem da dezena de `y` e da de `x`: **K45** vai de `y` 400 a 499 e de `x` 500 a 599. A regra fica em `rules/Continent`.
+
+- `GET /api/v1/game/worlds/{worldId}/ranking?continent=K45` limita o ranking de jogadores e de tribos às aldeias daquele continente. Os pontos e as aldeias contam só o que está lá.
+  - Aceita `K45`, `k45` ou `45`. Qualquer outra coisa dá `CONTINENT_INVALID`.
+  - A resposta ganhou `continent` (o filtro usado, ou `null` para o mundo inteiro) e `continents` (os continentes com alguma aldeia de jogador, para o seletor).
+- `GET /api/v1/game/worlds/{worldId}/continents` resume cada continente que tem aldeias:
+  - `label`, `number`, `minX`, `minY`, total de aldeias, bárbaras, jogadores e pontos;
+  - `tribes`: as 3 tribos com mais pontos lá, com aldeias e a porcentagem dos pontos de aldeias de jogadores. A primeira domina o continente;
+  - `topPlayer`: o maior jogador do continente;
+  - `mine` (você tem aldeia lá) e `myTribeShare` (a parte da sua tribo).
+  - `myContinent` é o continente da sua primeira aldeia.

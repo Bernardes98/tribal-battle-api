@@ -76,7 +76,12 @@ public final class TribeDtos {
     public record TribeRankResponse(int rank, UUID tribeId, String name, String tag, long points, long members, long villages, boolean mine) {
     }
 
-    public record RankingResponse(List<PlayerRankResponse> players, List<TribeRankResponse> tribes) {
+    /**
+     * @param continent the continent the ranking is limited to ("K45"), or null for the whole world
+     * @param continents continents with at least one player village, for the filter
+     */
+    public record RankingResponse(List<PlayerRankResponse> players, List<TribeRankResponse> tribes,
+                                  String continent, List<String> continents) {
     }
 
     public record PlayerProfileResponse(

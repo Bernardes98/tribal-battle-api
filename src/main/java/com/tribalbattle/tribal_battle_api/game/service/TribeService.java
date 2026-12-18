@@ -4,6 +4,7 @@ import com.tribalbattle.tribal_battle_api.auth.entity.AppUser;
 import com.tribalbattle.tribal_battle_api.game.dto.ProfileDtos;
 import com.tribalbattle.tribal_battle_api.game.rules.Achievement;
 import com.tribalbattle.tribal_battle_api.game.rules.Crest;
+import com.tribalbattle.tribal_battle_api.game.rules.Continent;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.CreateTribeRequest;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.InviteResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.MemberResponse;
@@ -432,9 +433,44 @@ public class TribeService {
 
     @Transactional(readOnly = true)
     public RankingResponse ranking(String authorizationHeader, UUID worldId) {
+        return ranking(authorizationHeader, worldId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public RankingResponse ranking(String authorizationHeader, UUID worldId, String continentText) {
         GamePlayer me = me(authorizationHeader, worldId);
-        List<PlayerScore> scores = villageRepository.playerScores(worldId);
-        Map<UUID, GamePlayer> players = playerRepository.findAllById(scores.stream().map(PlayerScore::getPlayerId).toList())
+        Integer continent = null;
+        if (continentText != null && !continentText.isBlank()) {
+            continent = Continent.parse(continentText);
+            if (continent == null) {
+                throw GameException.badRequest("CONTINENT_INVALID", "Continente inválido. Use algo como K45.");
+            }
+        }
+        List<GameVillageRepository.VillagePoints> all = villageRepository.villagePoints(worldId);
+        List<String> continents = all.stream()
+                .filter(v -> v.getPlayerId() != null)
+                .map(v -> Continent.of(v.getX(), v.getY()))
+                .distinct().sorted().map(Continent::label).toList();
+        List<Score> scores;
+        if (continent == null) {
+            scores = villageRepository.playerScores(worldId).stream()
+                    .map(s -> new Score(s.getPlayerId(), s.getPoints(), s.getVillages())).toList();
+        } else {
+            int wanted = continent;
+            Map<UUID, long[]> sums = new HashMap<>();
+            all.stream()
+                    .filter(v -> v.getPlayerId() != null && Continent.of(v.getX(), v.getY()) == wanted)
+                    .forEach(v -> {
+                        long[] sum = sums.computeIfAbsent(v.getPlayerId(), id -> new long[2]);
+                        sum[0] += v.getPoints();
+                        sum[1] += 1;
+                    });
+            scores = sums.entrySet().stream()
+                    .map(e -> new Score(e.getKey(), e.getValue()[0], e.getValue()[1]))
+                    .sorted(Comparator.comparingLong(Score::points).reversed())
+                    .toList();
+        }
+        Map<UUID, GamePlayer> players = playerRepository.findAllById(scores.stream().map(Score::playerId).toList())
                 .stream().collect(Collectors.toMap(GamePlayer::getId, Function.identity()));
         Map<UUID, GameTribeMember> members = memberRepository.findAllByPlayerIdIn(players.keySet()).stream()
                 .collect(Collectors.toMap(GameTribeMember::getPlayerId, Function.identity()));
@@ -444,26 +480,26 @@ public class TribeService {
         List<PlayerRankResponse> playerRanks = new ArrayList<>();
         Map<UUID, long[]> tribeTotals = new HashMap<>();
         int position = 0;
-        for (PlayerScore score : scores) {
+        for (Score score : scores) {
             position++;
-            GamePlayer player = players.get(score.getPlayerId());
-            GameTribeMember member = members.get(score.getPlayerId());
+            GamePlayer player = players.get(score.playerId());
+            GameTribeMember member = members.get(score.playerId());
             GameTribe tribe = member == null ? null : tribes.get(member.getTribeId());
             playerRanks.add(new PlayerRankResponse(
                     position,
                     player.getId(),
                     player.getName(),
                     tribe == null ? null : new TribeRef(tribe.getId(), tribe.getName(), tribe.getTag()),
-                    score.getPoints(),
-                    score.getVillages(),
+                    score.points(),
+                    score.villages(),
                     player.getId().equals(me.getId()),
                     crestOf(player),
                     Achievement.titleOf(player.getTitle())
             ));
             if (tribe != null) {
                 long[] totals = tribeTotals.computeIfAbsent(tribe.getId(), id -> new long[3]);
-                totals[0] += score.getPoints();
-                totals[1] += score.getVillages();
+                totals[0] += score.points();
+                totals[1] += score.villages();
                 totals[2] += 1;
             }
         }
@@ -479,7 +515,10 @@ public class TribeService {
             tribeRanks.add(new TribeRankResponse(i + 1, tribe.getId(), tribe.getName(), tribe.getTag(),
                     totals[0], totals[2], totals[1], tribe.getId().equals(myTribe)));
         }
-        return new RankingResponse(playerRanks, tribeRanks);
+        return new RankingResponse(playerRanks, tribeRanks, continent == null ? null : Continent.label(continent), continents);
+    }
+
+    private record Score(UUID playerId, long points, long villages) {
     }
 
     // --------------------------------------------------------------- helpers

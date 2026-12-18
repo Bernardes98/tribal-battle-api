@@ -20,6 +20,24 @@ public interface GameVillageRepository extends JpaRepository<GameVillage, UUID> 
             """)
     List<PlayerScore> playerScores(@Param("worldId") UUID worldId);
 
+    /** Owner, place and points of every village of a world, for continent rankings. */
+    @Query("""
+            select v.playerId as playerId, v.x as x, v.y as y, v.points as points
+            from GameVillage v
+            where v.worldId = :worldId
+            """)
+    List<VillagePoints> villagePoints(@Param("worldId") UUID worldId);
+
+    interface VillagePoints {
+        UUID getPlayerId();
+
+        Integer getX();
+
+        Integer getY();
+
+        Integer getPoints();
+    }
+
     interface PlayerScore {
         UUID getPlayerId();
 
