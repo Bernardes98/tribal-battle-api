@@ -5,6 +5,7 @@ import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.CreateTribeRequest;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.InviteResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.MemberResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.MyTribeResponse;
+import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.BattleTotals;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.PlayerProfileResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.PlayerRankResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.TribeDtos.RankingResponse;
@@ -19,6 +20,7 @@ import com.tribalbattle.tribal_battle_api.game.entity.GameTribeInvite;
 import com.tribalbattle.tribal_battle_api.game.entity.GameTribeMember;
 import com.tribalbattle.tribal_battle_api.game.entity.GameTribeMember.Role;
 import com.tribalbattle.tribal_battle_api.game.entity.GameTribeRelation;
+import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerFeatRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameTribeInviteRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameTribeMemberRepository;
@@ -58,6 +60,8 @@ public class TribeService {
     private final GameTribeRelationRepository relationRepository;
     private final MessageService messageService;
     private final TribeChatLog tribeChat;
+    private final GamePlayerFeatRepository featRepository;
+    private final PointsHistoryService pointsHistory;
 
     // ------------------------------------------------------------- my tribe
 
@@ -311,14 +315,24 @@ public class TribeService {
                 .map(t -> new TribeRef(t.getId(), t.getName(), t.getTag()))
                 .orElse(null);
         int rank = rankOf(player);
+        int points = villages.stream().mapToInt(VillageSummary::points).sum();
+        BattleTotals battle = featRepository.totalsOf(playerId)
+                .map(t -> new BattleTotals(nz(t.getAttack()), nz(t.getDefense()), nz(t.getLoot()), nz(t.getConquests())))
+                .orElse(new BattleTotals(0, 0, 0, 0));
         return new PlayerProfileResponse(
                 player.getId(),
                 player.getName(),
                 tribe,
-                villages.stream().mapToInt(VillageSummary::points).sum(),
+                points,
                 rank,
-                villages
+                villages,
+                pointsHistory.history(playerId, access.now(), points, villages.size()),
+                battle
         );
+    }
+
+    private static long nz(Long value) {
+        return value == null ? 0 : value;
     }
 
     @Transactional(readOnly = true)

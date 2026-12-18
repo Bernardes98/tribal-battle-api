@@ -608,3 +608,20 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
 - Apoios e retornos não entram. Quem não tem tribo recebe `inTribe: false` e a lista vazia.
 - O planejador de chegada da Praça é só do cliente: ele usa a duração da viagem de
   `GET /villages/{id}/commands/preview` para dizer a hora de enviar.
+
+## 33. Histórico do jogador
+
+- A migração `032-points-history` cria `game_player_points_day`: os pontos e o número de aldeias de
+  cada jogador em cada dia (UTC). Há uma linha por jogador e dia.
+- O agendador grava os pontos de hoje de todos os jogadores dos mundos em andamento.
+  - Ele roda a cada 10 minutos (`app.game.scheduler.history-delay-ms`, padrão 600000).
+  - A primeira gravação acontece 30 s depois de subir a aplicação.
+  - Cada gravação do dia substitui a anterior.
+- `GET /api/v1/game/players/{playerId}` ganhou dois campos:
+  - `history`: os últimos 30 dias, do mais antigo ao mais novo (`day`, `points`, `villages`).
+    O último item é sempre hoje, com os pontos ao vivo.
+  - `battle`: os totais do mundo inteiro, somando as semanas de `game_player_feat`:
+    - `attack`: população inimiga derrotada atacando;
+    - `defense`: atacantes derrotados nas aldeias do jogador;
+    - `loot`: recursos saqueados;
+    - `conquests`: aldeias conquistadas.

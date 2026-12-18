@@ -78,7 +78,17 @@ public final class TribeDtos {
             TribeRef tribe,
             int points,
             int rank,
-            List<GameDtos.VillageSummary> villages
+            List<GameDtos.VillageSummary> villages,
+            /** Points over the last days, oldest first; the last entry is today, live. */
+            List<PointsDay> history,
+            BattleTotals battle
     ) {
+    }
+
+    public record PointsDay(java.time.LocalDate day, int points, int villages) {
+    }
+
+    /** Battle feats over the whole world: units defeated attacking and defending, loot and conquests. */
+    public record BattleTotals(long attack, long defense, long loot, long conquests) {
     }
 }

@@ -24,6 +24,7 @@ public class CommandScheduler {
     private final VillageSettler settler;
     private final Clock gameClock;
     private final DominationService domination;
+    private final PointsHistoryService pointsHistory;
 
     @Scheduled(fixedDelayString = "${app.game.scheduler.delay-ms:1000}")
     public void tick() {
@@ -50,6 +51,15 @@ public class CommandScheduler {
         } catch (RuntimeException exception) {
             // Usually an optimistic-lock clash with a player action; the next run picks it up.
             log.debug("Village settling skipped", exception);
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${app.game.scheduler.history-delay-ms:600000}", initialDelayString = "${app.game.scheduler.history-initial-delay-ms:30000}")
+    public void pointsHistory() {
+        try {
+            pointsHistory.snapshot(gameClock.instant());
+        } catch (RuntimeException exception) {
+            log.debug("Points history snapshot skipped", exception);
         }
     }
 }

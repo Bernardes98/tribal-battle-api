@@ -1,0 +1,24 @@
+databaseChangeLog:
+  - changeSet:
+      id: 032-points-history
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_player_points_day
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_player_points_day } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: snapshot_day, type: DATE, constraints: { nullable: false } }
+              - column: { name: points, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: villages, type: INTEGER, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_player_points_day_player
+            baseTableName: game_player_points_day
+            baseColumnNames: player_id
+            referencedTableName: game_player
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addUniqueConstraint:
+            constraintName: uq_game_player_points_day
+            tableName: game_player_points_day
+            columnNames: player_id, snapshot_day
