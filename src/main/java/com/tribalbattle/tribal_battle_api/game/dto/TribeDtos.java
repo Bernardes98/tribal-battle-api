@@ -94,7 +94,9 @@ public final class TribeDtos {
             /** Latest villages the player took or lost. */
             java.util.List<ConquestDtos.ConquestResponse> conquests,
             /** True when this is the viewer's own profile. */
-            boolean mine
+            boolean mine,
+            /** True when the viewer blocked this player's messages. */
+            boolean blocked
     ) {
     }
 

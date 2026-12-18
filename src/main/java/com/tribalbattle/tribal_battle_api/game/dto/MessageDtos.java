@@ -23,6 +23,21 @@ public final class MessageDtos {
     ) {
     }
 
+    public record CircularRequest(
+            @NotBlank @Size(max = 100) String subject,
+            @NotBlank @Size(max = 5000) String body
+    ) {
+    }
+
+    public record BlockRequest(@NotBlank @Size(max = 40) String name) {
+    }
+
+    public record BlockedPlayer(UUID id, String name, Instant blockedAt) {
+    }
+
+    public record BlockListResponse(int limit, List<BlockedPlayer> players) {
+    }
+
     public record ReplyRequest(
             @NotBlank @Size(max = 5000) String body
     ) {
@@ -42,7 +57,10 @@ public final class MessageDtos {
             String subject,
             List<PlayerRef> participants,
             Instant lastMessageAt,
-            boolean unread
+            boolean unread,
+            /** A tribe circular, sent by a leader to every member. */
+            boolean circular,
+            String tribeTag
     ) {
     }
 
@@ -56,7 +74,13 @@ public final class MessageDtos {
             UUID id,
             String subject,
             List<PlayerRef> participants,
-            List<MessageResponse> messages
+            List<MessageResponse> messages,
+            boolean circular,
+            String tribeTag,
+            /** Circulars take no replies. */
+            boolean canReply,
+            /** Messages left out because their author is blocked by you. */
+            int hiddenMessages
     ) {
     }
 

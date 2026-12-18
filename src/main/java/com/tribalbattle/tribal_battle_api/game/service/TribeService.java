@@ -68,6 +68,7 @@ public class TribeService {
     private final PointsHistoryService pointsHistory;
     private final WeeklyAwardService weeklyAwards;
     private final ConquestService conquests;
+    private final com.tribalbattle.tribal_battle_api.game.repository.GamePlayerBlockRepository blockRepository;
 
     // ------------------------------------------------------------- my tribe
 
@@ -346,7 +347,8 @@ public class TribeService {
                 Achievement.titleOf(player.getTitle()),
                 weeklyAwards.trophies(player.getId()),
                 conquests.history(player.getId()),
-                viewer.getId().equals(player.getId())
+                viewer.getId().equals(player.getId()),
+                blockRepository.existsByPlayerIdAndBlockedId(viewer.getId(), player.getId())
         );
     }
 

@@ -865,3 +865,26 @@ O defensor pode marcar cada ataque que chega com uma etiqueta curta, como "Emiss
   - Erros: `INCOMING_NOT_FOUND` (o ataque não existe, não é um ataque ou não é contra você nem contra a sua tribo) e `LABEL_TOO_LONG`.
 - Os ataques recebidos em `GET /villages/{id}/movements` e em `GET /worlds/{id}/tribe-incoming` ganharam `label` e `labelBy` (quem etiquetou). Nos comandos do próprio atacante esses campos ficam vazios.
 - Guardado nas colunas `label` e `label_by` de `game_command` (migração 047). A etiqueta some junto com o ataque quando ele chega.
+
+## 50. Circular da tribo e bloqueio de jogadores
+
+**Circular da tribo.** O fundador e os líderes mandam uma mensagem para todos os membros de uma vez.
+
+- `POST /api/v1/game/tribes/{tribeId}/circular` com `{ "subject": "...", "body": "..." }` cria a conversa com todos os membros e responde `201`.
+  - A conversa fica marcada com `circular: true` e a sigla da tribo (`tribeTag`), tanto na lista quanto no detalhe.
+  - Circulares não aceitam respostas: `canReply` vem `false`, e responder devolve `CIRCULAR_NO_REPLY`.
+  - Erros: `TRIBE_NOT_LEADER` (quem não é fundador nem líder), `TRIBE_NOT_MEMBER` e `NO_RECIPIENTS` (nenhum outro membro para receber).
+- Membros que bloquearam quem envia não recebem a circular.
+
+**Bloqueio de jogadores.** Cada jogador pode bloquear até 100 outros.
+
+- `GET /api/v1/game/worlds/{worldId}/blocks` lista os bloqueados.
+- `POST /api/v1/game/worlds/{worldId}/blocks` com `{ "name": "..." }` bloqueia pelo nome. Bloquear de novo não muda nada.
+  - Erros: `PLAYER_NOT_FOUND`, `BLOCK_SELF` e `BLOCK_LIMIT`.
+- `DELETE /api/v1/game/worlds/{worldId}/blocks/{playerId}` desbloqueia.
+- Efeitos do bloqueio:
+  - o bloqueado não consegue abrir conversa com quem o bloqueou (`MESSAGE_BLOCKED`);
+  - quem bloqueou também não escreve ao bloqueado enquanto não desbloquear (`MESSAGE_YOU_BLOCKED`);
+  - em conversas em grupo antigas, as mensagens do bloqueado ficam fora da lista de quem bloqueou (`hiddenMessages` diz quantas), não marcam a conversa como não lida e não a tiram do arquivo. Ao desbloquear, elas voltam a aparecer.
+- O perfil (`GET /players/{id}`) ganhou `blocked`, que diz se você bloqueou aquele jogador.
+- Guardado na tabela `game_player_block` e nas colunas `circular` e `tribe_tag` de `game_message_thread` (migração 048).

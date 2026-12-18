@@ -60,6 +60,7 @@ public class MessageService {
     private final GameTribeMemberRepository memberRepository;
     private final GameForumTopicRepository topicRepository;
     private final GameForumPostRepository postRepository;
+    private final com.tribalbattle.tribal_battle_api.game.repository.GamePlayerBlockRepository blockRepository;
 
     // ------------------------------------------------------------ messages
 
@@ -94,7 +95,9 @@ public class MessageService {
                         thread.getSubject(),
                         refs(participants.getOrDefault(thread.getId(), List.of()), players),
                         thread.getLastMessageAt(),
-                        isUnread(byThread.get(thread.getId()), thread)))
+                        isUnread(byThread.get(thread.getId()), thread),
+                        thread.isCircular(),
+                        thread.getTribeTag()))
                 .toList();
         long unread = summaries.stream().filter(ThreadSummary::unread).count();
         return new ThreadListResponse(unread, summaries);
@@ -114,6 +117,15 @@ public class MessageService {
         if (recipients.isEmpty()) {
             throw GameException.badRequest("NO_RECIPIENTS", "Escolha ao menos um destinatário além de você.");
         }
+        for (GamePlayer recipient : recipients.values()) {
+            if (blockRepository.existsByPlayerIdAndBlockedId(me.getId(), recipient.getId())) {
+                throw GameException.conflict("MESSAGE_YOU_BLOCKED",
+                        "Você bloqueou " + recipient.getName() + ". Desbloqueie para enviar a mensagem.");
+            }
+            if (blockRepository.existsByPlayerIdAndBlockedId(recipient.getId(), me.getId())) {
+                throw GameException.conflict("MESSAGE_BLOCKED", recipient.getName() + " não aceita mensagens suas.");
+            }
+        }
         Instant now = access.now();
         GameMessageThread thread = threadRepository.save(GameMessageThread.builder()
                 .worldId(worldId)
@@ -129,7 +141,46 @@ public class MessageService {
                 .body(request.body().trim())
                 .createdAt(now)
                 .build());
-        return threadOf(thread);
+        return threadOf(thread, me.getId());
+    }
+
+    /** A leader writes to every member of the tribe at once. Members cannot reply to it. */
+    @Transactional
+    public ThreadResponse circular(String authorizationHeader, UUID tribeId, String subject, String body) {
+        ForumMember member = forumMember(authorizationHeader, tribeId);
+        if (!member.member().canManage()) {
+            throw GameException.conflict("TRIBE_NOT_LEADER", "Só o fundador e os líderes enviam circulares.");
+        }
+        UUID me = member.player().getId();
+        List<UUID> others = memberRepository.findAllByTribeId(tribeId).stream()
+                .map(GameTribeMember::getPlayerId)
+                .filter(id -> !id.equals(me))
+                .toList();
+        Set<UUID> blockedMe = blockRepository.findAllByPlayerIdInAndBlockedId(others, me).stream()
+                .map(com.tribalbattle.tribal_battle_api.game.entity.GamePlayerBlock::getPlayerId)
+                .collect(Collectors.toSet());
+        List<UUID> recipients = others.stream().filter(id -> !blockedMe.contains(id)).toList();
+        if (recipients.isEmpty()) {
+            throw GameException.badRequest("NO_RECIPIENTS", "Não há outros membros na tribo para receber a circular.");
+        }
+        Instant now = access.now();
+        GameMessageThread thread = threadRepository.save(GameMessageThread.builder()
+                .worldId(member.tribe().getWorldId())
+                .subject(subject.trim())
+                .createdAt(now)
+                .lastMessageAt(now)
+                .circular(true)
+                .tribeTag(member.tribe().getTag())
+                .build());
+        participantRepository.save(participant(thread, me, now));
+        recipients.forEach(id -> participantRepository.save(participant(thread, id, null)));
+        messageRepository.save(GameMessage.builder()
+                .threadId(thread.getId())
+                .authorPlayerId(me)
+                .body(body.trim())
+                .createdAt(now)
+                .build());
+        return threadOf(thread, me);
     }
 
     /** Opening a conversation marks it read. */
@@ -138,7 +189,7 @@ public class MessageService {
         Membership membership = membership(authorizationHeader, threadId);
         membership.participant().setLastReadAt(access.now());
         participantRepository.save(membership.participant());
-        return threadOf(membership.thread());
+        return threadOf(membership.thread(), membership.participant().getPlayerId());
     }
 
     @Transactional
@@ -146,6 +197,16 @@ public class MessageService {
         Membership membership = membership(authorizationHeader, threadId);
         Instant now = access.now();
         GameMessageThread thread = membership.thread();
+        if (thread.isCircular()) {
+            throw GameException.conflict("CIRCULAR_NO_REPLY", "Circulares da tribo não recebem respostas. Escreva uma mensagem ao líder.");
+        }
+        UUID author = membership.participant().getPlayerId();
+        List<GameMessageParticipant> everyone = participantRepository.findAllByThreadId(thread.getId());
+        Set<UUID> blockers = blockRepository.findAllByPlayerIdInAndBlockedId(
+                        everyone.stream().map(GameMessageParticipant::getPlayerId).toList(), author).stream()
+                .map(com.tribalbattle.tribal_battle_api.game.entity.GamePlayerBlock::getPlayerId)
+                .collect(Collectors.toSet());
+        Instant previous = thread.getLastMessageAt();
         messageRepository.save(GameMessage.builder()
                 .threadId(thread.getId())
                 .authorPlayerId(membership.participant().getPlayerId())
@@ -154,15 +215,22 @@ public class MessageService {
                 .build());
         thread.setLastMessageAt(now);
         threadRepository.save(thread);
-        // A new message brings the conversation back for everyone who archived it.
-        for (GameMessageParticipant participant : participantRepository.findAllByThreadId(thread.getId())) {
-            participant.setArchived(false);
+        // A new message brings the conversation back for everyone who archived it,
+        // except those who blocked the author: for them it stays as it was, and read.
+        for (GameMessageParticipant participant : everyone) {
             if (participant.getId().equals(membership.participant().getId())) {
+                participant.setArchived(false);
                 participant.setLastReadAt(now);
+            } else if (blockers.contains(participant.getPlayerId())) {
+                if (participant.getLastReadAt() != null && !participant.getLastReadAt().isBefore(previous)) {
+                    participant.setLastReadAt(now);
+                }
+            } else {
+                participant.setArchived(false);
             }
             participantRepository.save(participant);
         }
-        return threadOf(thread);
+        return threadOf(thread, author);
     }
 
     @Transactional
@@ -292,9 +360,13 @@ public class MessageService {
         return member.member().canManage() || topic.getAuthorPlayerId().equals(member.player().getId());
     }
 
-    private ThreadResponse threadOf(GameMessageThread thread) {
+    private ThreadResponse threadOf(GameMessageThread thread, UUID viewerId) {
         List<GameMessageParticipant> participants = participantRepository.findAllByThreadId(thread.getId());
-        List<GameMessage> messages = messageRepository.findAllByThreadIdOrderByCreatedAtAsc(thread.getId());
+        Set<UUID> blocked = blockRepository.findAllByPlayerIdOrderByCreatedAtDesc(viewerId).stream()
+                .map(com.tribalbattle.tribal_battle_api.game.entity.GamePlayerBlock::getBlockedId)
+                .collect(Collectors.toSet());
+        List<GameMessage> all = messageRepository.findAllByThreadIdOrderByCreatedAtAsc(thread.getId());
+        List<GameMessage> messages = all.stream().filter(m -> !blocked.contains(m.getAuthorPlayerId())).toList();
         Map<UUID, GamePlayer> players = players(java.util.stream.Stream.concat(
                 participants.stream().map(GameMessageParticipant::getPlayerId),
                 messages.stream().map(GameMessage::getAuthorPlayerId)).collect(Collectors.toSet()));
@@ -304,7 +376,11 @@ public class MessageService {
                 refs(participants, players),
                 messages.stream()
                         .map(m -> new MessageResponse(m.getId(), ref(m.getAuthorPlayerId(), players), m.getBody(), m.getCreatedAt()))
-                        .toList()
+                        .toList(),
+                thread.isCircular(),
+                thread.getTribeTag(),
+                !thread.isCircular(),
+                all.size() - messages.size()
         );
     }
 

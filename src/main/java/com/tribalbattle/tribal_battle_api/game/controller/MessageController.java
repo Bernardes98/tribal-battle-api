@@ -102,6 +102,17 @@ public class MessageController {
         return service.topics(authorization, tribeId);
     }
 
+    @PostMapping("/tribes/{tribeId}/circular")
+    @Operation(summary = "Send a circular to every member of your tribe (founder and leaders only)")
+    public ResponseEntity<ThreadResponse> circular(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID tribeId,
+            @Valid @RequestBody com.tribalbattle.tribal_battle_api.game.dto.MessageDtos.CircularRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.circular(authorization, tribeId, request.subject(), request.body()));
+    }
+
     @PostMapping("/tribes/{tribeId}/forum")
     @Operation(summary = "Open a forum topic")
     public ResponseEntity<TopicResponse> createTopic(

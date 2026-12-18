@@ -40,4 +40,13 @@ public class GameMessageThread {
 
     @Column(name = "last_message_at", nullable = false)
     private Instant lastMessageAt;
+
+    /** A tribe circular: one message from a leader to every member, without replies. */
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean circular = false;
+
+    /** Tag of the tribe that sent the circular. */
+    @Column(name = "tribe_tag", length = 20)
+    private String tribeTag;
 }
