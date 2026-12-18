@@ -912,3 +912,19 @@ Além do convite, um jogador sem tribo pode se candidatar a uma tribo que esteja
 - `DELETE /api/v1/game/applications/{id}` retira a candidatura.
 - Ao entrar numa tribo, por candidatura, por convite ou fundando uma, as outras candidaturas abertas viram `CLOSED`.
 - Guardado na tabela `game_tribe_application` e nas colunas `recruiting` e `recruit_text` de `game_tribe` (migração 049).
+
+## 52. Histórico da tribo
+
+Cada tribo tem uma linha do tempo com o que aconteceu nela, gravada no momento em que acontece. Cada linha já vem com a frase pronta, em português.
+
+- `GET /api/v1/game/tribes/{tribeId}/history?filter=all|members|war|diplomacy|skills` devolve as 100 linhas mais recentes, da mais nova para a mais antiga.
+  - Cada linha tem `kind`, `text`, `at` e, quando faz sentido, `playerId` (para o link do perfil) e `x`/`y` (para o link do mapa).
+  - `counts` diz quantas linhas cada filtro tem entre as 100 mais recentes.
+  - Só membros da tribo leem o histórico (`TRIBE_NOT_MEMBER`). Filtro desconhecido dá `TRIBE_HISTORY_FILTER`.
+- Tipos de linha (`kind`):
+  - **Membros:** `FOUNDED` (fundação), `JOINED` (entrou, por convite ou candidatura), `LEFT` (saiu), `KICKED` (expulso, e por quem), `ROLE` (promovido a líder, voltou a membro, fundação passada adiante ou herdada quando o fundador sai) e `RECRUITING` (abriu ou fechou as candidaturas).
+  - **Guerra:** `CONQUERED` (um membro tomou uma aldeia) e `LOST` (um membro perdeu uma aldeia). Conquistar a aldeia de alguém da própria tribo gera uma linha só.
+  - **Diplomacia:** `RELATION`. Marcar outra tribo como aliada, pacto de não agressão ou inimiga, ou encerrar a relação, escreve uma linha nas duas tribos.
+  - **Habilidades:** `SKILL`, quando um líder sobe uma habilidade com o tesouro, com o custo.
+- Promoções e rebaixamentos também passam a aparecer no chat da tribo.
+- Guardado na tabela `game_tribe_event` (migração 050). Ela é apagada junto com a tribo.

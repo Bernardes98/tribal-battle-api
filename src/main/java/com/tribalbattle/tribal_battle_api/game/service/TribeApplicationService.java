@@ -50,6 +50,7 @@ public class TribeApplicationService {
     private final GameTribeMemberRepository memberRepository;
     private final GameTribeApplicationRepository applicationRepository;
     private final GameVillageRepository villageRepository;
+    private final TribeHistory history;
 
     // -------------------------------------------------------------- leaders
 
@@ -57,6 +58,10 @@ public class TribeApplicationService {
     public TribeResponse setRecruiting(String authorizationHeader, UUID tribeId, boolean recruiting, String text) {
         Leader leader = leader(authorizationHeader, tribeId);
         String clean = text == null ? "" : text.strip();
+        if (leader.tribe().isRecruiting() != recruiting) {
+            history.record(tribeId, TribeHistory.Kind.RECRUITING, leader.player().getName()
+                    + (recruiting ? " abriu a tribo para candidaturas." : " fechou a tribo para candidaturas."), leader.player().getId());
+        }
         leader.tribe().setRecruiting(recruiting);
         leader.tribe().setRecruitText(clean.isEmpty() ? null : clean);
         tribeRepository.save(leader.tribe());

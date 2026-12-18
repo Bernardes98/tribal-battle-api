@@ -64,6 +64,7 @@ public class TribeService {
     private final GameTribeRelationRepository relationRepository;
     private final MessageService messageService;
     private final TribeChatLog tribeChat;
+    private final TribeHistory history;
     private final TribeBonusSync bonusSync;
     private final GamePlayerFeatRepository featRepository;
     private final PointsHistoryService pointsHistory;
@@ -120,6 +121,7 @@ public class TribeService {
         syncBonuses(tribe.getWorldId(), List.of(me.getId()));
         // Your own line is not news to you.
         founder.setChatReadId(tribeChat.system(tribe.getId(), me.getName() + " fundou a tribo [" + tag + "]."));
+        history.record(tribe.getId(), TribeHistory.Kind.FOUNDED, me.getName() + " fundou a tribo [" + tag + "] " + name + ".", me.getId());
         return tribe(tribe.getId(), me);
     }
 
@@ -164,10 +166,15 @@ public class TribeService {
             heir.setRole(Role.FOUNDER);
         }
         tribeChat.system(tribeId, me.getName() + " saiu da tribo.");
+        history.record(tribeId, TribeHistory.Kind.LEFT, me.getName() + " saiu da tribo.", me.getId());
         if (member.getRole() == Role.FOUNDER) {
             rest.stream().filter(m -> m.getRole() == Role.FOUNDER).findFirst()
                     .flatMap(m -> playerRepository.findById(m.getPlayerId()))
-                    .ifPresent(heir -> tribeChat.system(tribeId, heir.getName() + " agora lidera a tribo como fundador."));
+                    .ifPresent(heir -> {
+                        tribeChat.system(tribeId, heir.getName() + " agora lidera a tribo como fundador.");
+                        history.record(tribeId, TribeHistory.Kind.ROLE,
+                                heir.getName() + " herdou a liderança da tribo como fundador.", heir.getId());
+                    });
         }
     }
 
@@ -228,6 +235,7 @@ public class TribeService {
         syncBonuses(tribe.getWorldId(), List.of(player.getId()));
         // A newcomer starts at their own welcome line: older talk stays readable but is not "new".
         member.setChatReadId(tribeChat.system(tribe.getId(), player.getName() + " entrou na tribo. Boas-vindas!"));
+        history.record(tribe.getId(), TribeHistory.Kind.JOINED, player.getName() + " entrou na tribo.", player.getId());
     }
 
     /** Pending applications of a player who just got a tribe: they are no longer needed. */
@@ -281,11 +289,23 @@ public class TribeService {
         if (member.getPlayerId().equals(manager.player().getId())) {
             throw GameException.badRequest("TRIBE_OWN_ROLE", "Você não pode alterar o próprio cargo.");
         }
+        Role oldRole = member.getRole();
         if (newRole == Role.FOUNDER) {
             // Transfer foundership.
             manager.member().setRole(Role.LEADER);
         }
         member.setRole(newRole);
+        if (oldRole != newRole) {
+            String target = playerRepository.findById(playerId).map(GamePlayer::getName).orElse("?");
+            String by = manager.player().getName();
+            String text = switch (newRole) {
+                case FOUNDER -> by + " passou a fundação da tribo para " + target + ".";
+                case LEADER -> target + " foi promovido a líder por " + by + ".";
+                case MEMBER -> target + " voltou a membro por decisão de " + by + ".";
+            };
+            history.record(tribeId, TribeHistory.Kind.ROLE, text, playerId);
+            tribeChat.system(tribeId, text);
+        }
         return tribe(tribeId, manager.player());
     }
 
@@ -300,8 +320,11 @@ public class TribeService {
         memberRepository.delete(member);
         memberRepository.flush();
         syncBonuses(manager.tribe().getWorldId(), List.of(playerId));
-        playerRepository.findById(playerId).ifPresent(kicked ->
-                tribeChat.system(tribeId, kicked.getName() + " foi expulso da tribo por " + manager.player().getName() + "."));
+        playerRepository.findById(playerId).ifPresent(kicked -> {
+            String text = kicked.getName() + " foi expulso da tribo por " + manager.player().getName() + ".";
+            tribeChat.system(tribeId, text);
+            history.record(tribeId, TribeHistory.Kind.KICKED, text, playerId);
+        });
         return tribe(tribeId, manager.player());
     }
 
@@ -315,6 +338,8 @@ public class TribeService {
             throw GameException.badRequest("TRIBE_INVALID_RELATION", "Relação inválida.");
         }
         Optional<GameTribeRelation> existing = relationRepository.findByTribeIdAndOtherTribeId(tribeId, otherTribeId);
+        GameTribeRelation.Type before = existing.map(GameTribeRelation::getType).orElse(null);
+        GameTribeRelation.Type after = null;
         if (type == null || type.isBlank() || type.equalsIgnoreCase("NONE")) {
             existing.ifPresent(relationRepository::delete);
         } else {
@@ -330,8 +355,20 @@ public class TribeService {
                     .build());
             relation.setType(parsed);
             relationRepository.save(relation);
+            after = parsed;
         }
         relationRepository.flush();
+        if (before != after) {
+            String by = manager.player().getName();
+            String other_ = "[" + other.getTag() + "]";
+            String text = after == null
+                    ? by + " encerrou a relação " + relationLabel(before) + " com " + other_ + "."
+                    : by + " marcou " + other_ + " como " + relationLabel(after) + ".";
+            history.record(tribeId, TribeHistory.Kind.RELATION, text, manager.player().getId());
+            history.record(otherTribeId, TribeHistory.Kind.RELATION, after == null
+                    ? "[" + manager.tribe().getTag() + "] encerrou a relação " + relationLabel(before) + " com a tribo."
+                    : "[" + manager.tribe().getTag() + "] marcou a tribo como " + relationLabel(after) + ".", null);
+        }
         return tribe(tribeId, manager.player());
     }
 
@@ -379,6 +416,14 @@ public class TribeService {
                 viewer.getId().equals(player.getId()),
                 blockRepository.existsByPlayerIdAndBlockedId(viewer.getId(), player.getId())
         );
+    }
+
+    private static String relationLabel(GameTribeRelation.Type type) {
+        return switch (type) {
+            case ALLY -> "aliada";
+            case NAP -> "pacto de não agressão";
+            case ENEMY -> "inimiga";
+        };
     }
 
     private static long nz(Long value) {

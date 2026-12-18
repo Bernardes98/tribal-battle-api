@@ -23,6 +23,7 @@ public class ConquestRecorder {
     private final GamePlayerRepository playerRepository;
     private final GameTribeMemberRepository memberRepository;
     private final GameTribeRepository tribeRepository;
+    private final TribeHistory history;
 
     /**
      * @param before the village as it was before changing hands
@@ -49,6 +50,21 @@ public class ConquestRecorder {
                 .oldTribeTag(oldTribe.map(GameTribe::getTag).orElse(null))
                 .conqueredAt(at)
                 .build());
+        String place = before.name() + " (" + before.x() + "|" + before.y() + ")";
+        UUID newTribeId = newTribe.map(GameTribe::getId).orElse(null);
+        UUID oldTribeId = oldTribe.map(GameTribe::getId).orElse(null);
+        String loser = before.playerName() == null ? "aldeia bárbara" : before.playerName();
+        if (newTribeId != null) {
+            String text = newTribeId.equals(oldTribeId)
+                    ? winnerName + " tomou " + place + " de " + loser + ", da própria tribo."
+                    : winnerName + " conquistou " + place + " de " + loser
+                            + oldTribe.map(t -> " [" + t.getTag() + "]").orElse("") + ".";
+            history.record(newTribeId, TribeHistory.Kind.CONQUERED, text, newOwnerId, before.x(), before.y(), at);
+        }
+        if (oldTribeId != null && !oldTribeId.equals(newTribeId)) {
+            history.record(oldTribeId, TribeHistory.Kind.LOST, loser + " perdeu " + place + " para " + winnerName
+                    + newTribe.map(t -> " [" + t.getTag() + "]").orElse("") + ".", before.playerId(), before.x(), before.y(), at);
+        }
     }
 
     private Optional<GameTribe> tribeOf(UUID playerId) {

@@ -1,0 +1,29 @@
+databaseChangeLog:
+  - changeSet:
+      id: 050-tribe-history
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_tribe_event
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_tribe_event } }
+              - column: { name: tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: kind, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: text, type: VARCHAR(300), constraints: { nullable: false } }
+              - column: { name: player_id, type: UUID }
+              - column: { name: x, type: INT }
+              - column: { name: y, type: INT }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_tribe_event_tribe
+            baseTableName: game_tribe_event
+            baseColumnNames: tribe_id
+            referencedTableName: game_tribe
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: game_tribe_event
+            indexName: idx_game_tribe_event_tribe_time
+            columns:
+              - column: { name: tribe_id }
+              - column: { name: created_at }

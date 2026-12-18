@@ -41,6 +41,7 @@ public class TribeSkillService {
     private final GamePlayerRepository playerRepository;
     private final TribeBonusSync bonusSync;
     private final TribeChatLog tribeChat;
+    private final TribeHistory history;
 
     @Transactional(readOnly = true)
     public TribeSkillsResponse skills(String authorizationHeader, UUID tribeId) {
@@ -107,6 +108,8 @@ public class TribeSkillService {
         bonusSync.refresh(world, memberRepository.findAllByTribeId(tribe.getId()).stream()
                 .map(GameTribeMember::getPlayerId).toList(), access.now());
         tribeChat.system(tribe.getId(), me.getName() + " subiu " + skill.label() + " para o nível " + (level + 1) + ".");
+        history.record(tribe.getId(), TribeHistory.Kind.SKILL,
+                me.getName() + " subiu " + skill.label() + " para o nível " + (level + 1) + " (" + format(cost) + " do tesouro).", me.getId());
         return response(tribe, member);
     }
 
