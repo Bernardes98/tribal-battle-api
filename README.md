@@ -662,3 +662,17 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
 - `POST /api/v1/game/worlds/{worldId}/reports/delete` apaga relatórios:
   - com `{ ids: [...] }`, apaga os escolhidos (até 500); ids de outros jogadores são ignorados;
   - com `{ ids: null }`, apaga todos os lidos que não são favoritos.
+
+## 36. Equilibrar recursos
+
+Divide madeira, pedra e ferro entre as aldeias do jogador com um clique, usando os mercadores livres.
+
+- `GET /api/v1/game/worlds/{worldId}/market/balance` mostra o plano sem mudar nada:
+  - cada aldeia com armazém, nível do Mercado, mercadores livres, recursos de agora (`before`) e depois da chegada (`after`);
+  - a lista de viagens (`trips`) com origem, destino, carga, mercadores e tempo de viagem.
+- `POST` no mesmo caminho envia as viagens do plano como transportes normais do Mercado. Sem nada para mover, responde 409 `BALANCE_NOTHING`.
+- Como o plano é calculado (`ResourceBalancer`):
+  - o alvo de cada recurso é a mesma porcentagem do armazém em todas as aldeias, somando o que já está a caminho;
+  - as aldeias com mais sobra enviam primeiro, sempre para os destinos mais próximos;
+  - cada mercador leva 1000; a carga é reduzida quando faltam mercadores;
+  - viagens com menos de 300 recursos são ignoradas.
