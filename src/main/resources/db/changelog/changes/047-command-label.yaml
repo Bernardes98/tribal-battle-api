@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 047-command-label
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_command
+            columns:
+              - column: { name: label, type: VARCHAR(30) }
+              - column: { name: label_by, type: VARCHAR(60) }

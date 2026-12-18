@@ -854,3 +854,14 @@ Toda vez que uma aldeia muda de dono, a conquista fica registrada com os nomes e
   - Erro: `CONQUEST_FILTER` para um filtro desconhecido.
 - O perfil (`GET /players/{id}`) ganhou `conquests`: as 10 últimas aldeias que o jogador tomou ou perdeu.
 - Guardado na tabela `game_conquest` (migração 046).
+
+## 49. Etiquetas nos ataques recebidos
+
+O defensor pode marcar cada ataque que chega com uma etiqueta curta, como "Emissário", "Fake" ou um texto próprio. A tribo dele vê e pode trocar a mesma etiqueta. O atacante nunca vê.
+
+- `PUT /api/v1/game/commands/{commandId}/label` com `{ "label": "Fake" }` grava a etiqueta, e um texto vazio ou `null` a remove. Responde o ataque atualizado.
+  - Pode etiquetar o dono da aldeia atacada e qualquer membro da tribo dele.
+  - A etiqueta tem no máximo 30 caracteres. Espaços repetidos viram um só.
+  - Erros: `INCOMING_NOT_FOUND` (o ataque não existe, não é um ataque ou não é contra você nem contra a sua tribo) e `LABEL_TOO_LONG`.
+- Os ataques recebidos em `GET /villages/{id}/movements` e em `GET /worlds/{id}/tribe-incoming` ganharam `label` e `labelBy` (quem etiquetou). Nos comandos do próprio atacante esses campos ficam vazios.
+- Guardado nas colunas `label` e `label_by` de `game_command` (migração 047). A etiqueta some junto com o ataque quando ele chega.

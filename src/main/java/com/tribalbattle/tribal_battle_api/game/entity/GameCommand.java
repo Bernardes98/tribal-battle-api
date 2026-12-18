@@ -82,6 +82,14 @@ public class GameCommand {
     @Column(name = "loot_iron", nullable = false)
     private Long lootIron;
 
+    /** Defender's note on an incoming attack ("Nobre", "Fake"...), shared with the defender's tribe. */
+    @Column(length = 30)
+    private String label;
+
+    /** Name of who set the label. */
+    @Column(name = "label_by", length = 60)
+    private String labelBy;
+
     @Builder.Default
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "game_command_unit", joinColumns = @JoinColumn(name = "command_id"))

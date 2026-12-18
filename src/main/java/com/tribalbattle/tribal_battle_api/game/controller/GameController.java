@@ -156,6 +156,16 @@ public class GameController {
         return war.map(authorization, worldId, x, y, radius);
     }
 
+    @PutMapping("/commands/{commandId}/label")
+    @Operation(summary = "Label an attack coming at your village or your tribe (blank clears it)")
+    public com.tribalbattle.tribal_battle_api.game.dto.GameDtos.CommandResponse labelIncoming(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID commandId,
+            @RequestBody com.tribalbattle.tribal_battle_api.game.dto.GameDtos.LabelRequest request
+    ) {
+        return war.labelIncoming(authorization, commandId, request == null ? null : request.label());
+    }
+
     @GetMapping("/worlds/{worldId}/tribe-incoming")
     @Operation(summary = "Attacks coming at the villages of your tribe")
     public com.tribalbattle.tribal_battle_api.game.dto.GameDtos.TribeIncomingResponse tribeIncoming(

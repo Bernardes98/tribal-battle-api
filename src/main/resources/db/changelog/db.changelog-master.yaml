@@ -109,3 +109,5 @@ databaseChangeLog:
       file: db/changelog/changes/045-weekly-awards.yaml
   - include:
       file: db/changelog/changes/046-conquests.yaml
+  - include:
+      file: db/changelog/changes/047-command-label.yaml

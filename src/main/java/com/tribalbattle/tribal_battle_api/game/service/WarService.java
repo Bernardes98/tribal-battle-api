@@ -356,6 +356,48 @@ public class WarService {
                 .toList());
     }
 
+    /**
+     * Labels an attack coming at your village or at a village of your tribe.
+     * A blank label clears it. The attacker never sees it.
+     */
+    @Transactional
+    public CommandResponse labelIncoming(String authorizationHeader, UUID commandId, String label) {
+        AppUser user = access.requireUser(authorizationHeader);
+        access.catchUp();
+        GameCommand command = commandRepository.findById(commandId).orElseThrow(WarService::incomingNotFound);
+        if (command.getType() != CommandType.ATTACK) {
+            throw incomingNotFound();
+        }
+        GameVillage target = villageRepository.findById(command.getTargetVillageId()).orElseThrow(WarService::incomingNotFound);
+        if (target.getPlayerId() == null) {
+            throw incomingNotFound();
+        }
+        GamePlayer me = access.requirePlayer(user, target.getWorldId());
+        if (!me.getId().equals(target.getPlayerId()) && !sameTribe(me.getId(), target.getPlayerId())) {
+            throw incomingNotFound();
+        }
+        String text = label == null ? "" : label.strip().replaceAll("\\s+", " ");
+        if (text.length() > LABEL_MAX) {
+            throw GameException.badRequest("LABEL_TOO_LONG", "A etiqueta pode ter no máximo " + LABEL_MAX + " caracteres.");
+        }
+        command.setLabel(text.isEmpty() ? null : text);
+        command.setLabelBy(text.isEmpty() ? null : me.getName());
+        commandRepository.save(command);
+        Map<UUID, GameVillage> villages = villagesOf(List.of(command));
+        return toCommand(command, command.getTargetVillageId(), villages, players(villages.values()), access.now());
+    }
+
+    public static final int LABEL_MAX = 30;
+
+    private boolean sameTribe(UUID a, UUID b) {
+        UUID tribeA = memberRepository.findById(a).map(GameTribeMember::getTribeId).orElse(null);
+        return tribeA != null && memberRepository.findById(b).map(GameTribeMember::getTribeId).map(tribeA::equals).orElse(false);
+    }
+
+    private static GameException incomingNotFound() {
+        return GameException.notFound("INCOMING_NOT_FOUND", "Ataque não encontrado.");
+    }
+
     // ------------------------------------------------------------- reports
 
     @Transactional(readOnly = true)
@@ -626,7 +668,9 @@ public class WarService {
                 loot,
                 outgoing && isCancellable(command, now),
                 spottedAt,
-                spotted ? slowest.name() : null
+                spotted ? slowest.name() : null,
+                hideUnits ? command.getLabel() : null,
+                hideUnits ? command.getLabelBy() : null
         );
     }
 

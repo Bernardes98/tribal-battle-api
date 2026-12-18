@@ -164,6 +164,60 @@ class ConquestAndTribeIntegrationTest {
     }
 
     @Test
+    void defendersLabelIncomingAttacksAndTheirTribeSeesIt() throws Exception {
+        Player attacker = newPlayer("lab");
+        Player victim = newPlayer("labv");
+        Player mate = newPlayer("labm");
+        Player stranger = newPlayer("labs");
+        String suffix = UUID.randomUUID().toString().substring(0, 4).toUpperCase();
+        String tribeId = json(perform(post("/api/v1/game/worlds/" + victim.worldId() + "/tribes")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Muralha " + suffix + "\",\"tag\":\"M" + suffix + "\"}"), victim)
+                .andExpect(status().isCreated())).get("id").asText();
+        perform(post("/api/v1/game/tribes/" + tribeId + "/invites").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"playerName\":\"" + mate.name() + "\"}"), victim).andExpect(status().isCreated());
+        String inviteId = json(perform(get("/api/v1/game/worlds/" + mate.worldId() + "/tribe"), mate))
+                .get("invites").get(0).get("id").asText();
+        perform(post("/api/v1/game/invites/" + inviteId + "/accept"), mate).andExpect(status().isOk());
+
+        give(attacker.villageId(), UnitType.RAIDER, 50);
+        send(attacker, victim.villageId(), "{\"RAIDER\":10}");
+        String commandId = json(perform(get("/api/v1/game/villages/" + attacker.villageId() + "/movements"), attacker))
+                .get("commands").get(0).get("id").asText();
+        String label = "/api/v1/game/commands/" + commandId + "/label";
+
+        perform(put(label).contentType(MediaType.APPLICATION_JSON).content("{\"label\":\"  Nobre   provável \"}"), victim)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.label").value("Nobre provável"))
+                .andExpect(jsonPath("$.labelBy").value(victim.name()));
+        perform(get("/api/v1/game/villages/" + victim.villageId() + "/movements"), victim)
+                .andExpect(jsonPath("$.commands[0].label").value("Nobre provável"));
+
+        // The tribe sees it and may change it.
+        perform(get("/api/v1/game/worlds/" + mate.worldId() + "/tribe-incoming"), mate)
+                .andExpect(jsonPath("$.attacks[0].label").value("Nobre provável"));
+        perform(put(label).contentType(MediaType.APPLICATION_JSON).content("{\"label\":\"Fake\"}"), mate)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.labelBy").value(mate.name()));
+
+        // The attacker never sees it, and neither attacker nor outsiders can set it.
+        perform(get("/api/v1/game/villages/" + attacker.villageId() + "/movements"), attacker)
+                .andExpect(jsonPath("$.commands[0].label").doesNotExist());
+        perform(put(label).contentType(MediaType.APPLICATION_JSON).content("{\"label\":\"x\"}"), attacker)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INCOMING_NOT_FOUND"));
+        perform(put(label).contentType(MediaType.APPLICATION_JSON).content("{\"label\":\"x\"}"), stranger)
+                .andExpect(status().isNotFound());
+
+        perform(put(label).contentType(MediaType.APPLICATION_JSON).content("{\"label\":\"" + "a".repeat(31) + "\"}"), victim)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("LABEL_TOO_LONG"));
+        perform(put(label).contentType(MediaType.APPLICATION_JSON).content("{\"label\":\"  \"}"), victim)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.label").doesNotExist());
+    }
+
+    @Test
     void cannotAttackOwnVillageNorSendEmissariesTooFar() throws Exception {
         Player player = newPlayer("self");
         give(player.villageId(), UnitType.EMISSARY, 1);

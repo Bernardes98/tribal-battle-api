@@ -266,8 +266,14 @@ public final class GameDtos {
             /** Incoming attacks: when the target's Watchtower spots it (null without a tower). */
             Instant spottedAt,
             /** Incoming attacks: the unit setting its pace, once spotted. */
-            String slowestUnit
+            String slowestUnit,
+            /** Incoming attacks: the defenders' label, never shown to the attacker. */
+            String label,
+            String labelBy
     ) {
+    }
+
+    public record LabelRequest(String label) {
     }
 
     public record SupportResponse(
