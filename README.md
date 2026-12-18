@@ -990,3 +990,15 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
 - Só o fundador mexe nos cargos (`TRIBE_FOUNDER_ONLY`). Erros: `TRIBE_CARGO_NAME`, `TRIBE_CARGO_EXISTS`, `TRIBE_CARGO_LIMIT`, `TRIBE_CARGO_PERMISSION`, `TRIBE_CARGO_NOT_FOUND`.
 - Criar, renomear, mudar ou remover um cargo fica no Histórico da tribo. Dar ou tirar um cargo também aparece no chat da tribo, como "Ana recebeu o cargo Diplomata de Bruno.".
 - Teste: `TribeCargoIntegrationTest`.
+
+## 57. Estatísticas do mundo
+
+- `GET /api/v1/game/worlds/{worldId}/stats` (só para jogadores do mundo) devolve:
+  - `overview`: nome e idade do mundo, jogadores, tribos com membros, jogadores em tribos, aldeias de jogadores e bárbaras, pontos totais, média de pontos por jogador com aldeia, conquistas nas últimas 24 horas e nos últimos 7 dias;
+  - `days`: os últimos 14 dias (a partir do primeiro com dados), com a soma de pontos e aldeias do registro diário de pontos (`game_player_points_day`), quantos jogadores tinham registro e quantas aldeias mudaram de dono;
+  - `conquerors`: os 5 jogadores que mais conquistaram em 7 dias, com a tribo atual e os pontos tomados;
+  - `tribes`: as 5 tribos que mais ganharam aldeias em 7 dias, com ganhos e perdas. Trocas dentro da mesma tribo não contam;
+  - `biggestVillage`: a maior aldeia de jogador, com o dono;
+  - `continents`: os 6 continentes com mais aldeias de jogadores, com jogadores e pontos.
+- Tudo é calculado na hora, a partir das aldeias, das conquistas e do registro diário de pontos. Não há tabela nova.
+- Teste: `WorldStatsIntegrationTest`.

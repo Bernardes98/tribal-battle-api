@@ -27,4 +27,6 @@ public interface GameConquestRepository extends JpaRepository<GameConquest, UUID
     List<GameConquest> involving(@Param("playerId") UUID playerId, Pageable page);
 
     long countByWorldIdAndConqueredAtGreaterThanEqual(UUID worldId, Instant since);
+
+    List<GameConquest> findAllByWorldIdAndConqueredAtGreaterThanEqual(UUID worldId, Instant since);
 }

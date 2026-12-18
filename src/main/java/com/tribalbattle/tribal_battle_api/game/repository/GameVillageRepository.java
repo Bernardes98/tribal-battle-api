@@ -87,6 +87,8 @@ public interface GameVillageRepository extends JpaRepository<GameVillage, UUID> 
 
     long countByWorldId(UUID worldId);
 
+    java.util.Optional<com.tribalbattle.tribal_battle_api.game.entity.GameVillage> findFirstByWorldIdAndPlayerIdIsNotNullOrderByPointsDescCreatedAtAsc(UUID worldId);
+
     /** Villages per tribe in a world, biggest first. */
     @Query("""
             select m.tribeId as tribeId, count(v) as villages

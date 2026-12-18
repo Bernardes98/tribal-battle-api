@@ -15,6 +15,8 @@ public interface GamePlayerRepository extends JpaRepository<GamePlayer, UUID> {
 
     long countByWorldId(UUID worldId);
 
+    java.util.List<com.tribalbattle.tribal_battle_api.game.entity.GamePlayer> findAllByWorldId(UUID worldId);
+
     boolean existsByWorldIdAndNameIgnoreCase(UUID worldId, String name);
 
     Optional<GamePlayer> findByWorldIdAndNameIgnoreCase(UUID worldId, String name);
