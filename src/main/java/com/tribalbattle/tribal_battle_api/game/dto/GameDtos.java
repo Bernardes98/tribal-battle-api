@@ -296,7 +296,13 @@ public final class GameDtos {
     ) {
     }
 
-    public record ReportSummary(UUID id, String kind, String title, Instant eventAt, boolean read, boolean starred) {
+    /**
+     * result: how the battle went for the reader. GREEN = won without losses, YELLOW = won with losses,
+     * RED = lost; null for reports that are not battles. loot and lootCapacity: what an attack carried
+     * home, null when it carried nothing back.
+     */
+    public record ReportSummary(UUID id, String kind, String title, Instant eventAt, boolean read, boolean starred,
+                                String result, Long loot, Long lootCapacity) {
     }
 
     /** Ids to delete, or to star / unstar. */
@@ -312,7 +318,9 @@ public final class GameDtos {
     public record ReportListResponse(long unread, List<ReportSummary> reports) {
     }
 
-    public record ReportResponse(UUID id, String kind, String title, Instant eventAt, Object payload, boolean starred) {
+    /** previousId / nextId: the older and newer report around this one, in the list's order; null at the ends. */
+    public record ReportResponse(UUID id, String kind, String title, Instant eventAt, Object payload, boolean starred,
+                                 String result, UUID previousId, UUID nextId) {
     }
 
     // ------------------------------------------------------- static data

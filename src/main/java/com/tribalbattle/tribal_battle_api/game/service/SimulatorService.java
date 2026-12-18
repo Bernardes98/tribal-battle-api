@@ -86,7 +86,7 @@ public class SimulatorService {
         Map<String, Integer> defenders = new LinkedHashMap<>();
         Integer wall = null;
         java.time.Instant intelAt = null;
-        for (GameReport report : reportRepository.findAllByPlayerIdOrderByEventAtDesc(player.getId(), PageRequest.of(0, REPORTS_SEARCHED))) {
+        for (GameReport report : reportRepository.findAllByPlayerIdOrderByEventAtDescIdDesc(player.getId(), PageRequest.of(0, REPORTS_SEARCHED))) {
             if (!ATTACKER_REPORTS.contains(report.getKind())) {
                 continue;
             }

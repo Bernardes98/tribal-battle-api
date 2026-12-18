@@ -39,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
@@ -359,7 +360,7 @@ public class WarService {
 
     @Transactional(readOnly = true)
     public ReportListResponse reports(String authorizationHeader, UUID worldId) {
-        return reports(authorizationHeader, worldId, null);
+        return reports(authorizationHeader, worldId, null, null);
     }
 
     /** Report kinds behind each filter of the reports screen. */
@@ -370,29 +371,95 @@ public class WarService {
             "trade", List.of("TRADE_RECEIVED", "RESOURCES_RECEIVED"));
 
     @Transactional(readOnly = true)
-    public ReportListResponse reports(String authorizationHeader, UUID worldId, String filter) {
+    public ReportListResponse reports(String authorizationHeader, UUID worldId, String filter, String search) {
         AppUser user = access.requireUser(authorizationHeader);
         access.catchUp();
         GamePlayer player = access.requirePlayer(user, worldId);
-        PageRequest page = PageRequest.of(0, 100);
-        String f = filter == null || filter.isBlank() ? "all" : filter.toLowerCase();
-        List<GameReport> found = switch (f) {
-            case "all" -> reportRepository.findAllByPlayerIdOrderByEventAtDesc(player.getId(), page);
-            case "starred" -> reportRepository.findAllByPlayerIdAndStarredTrueOrderByEventAtDesc(player.getId(), page);
-            case "unread" -> reportRepository.findAllByPlayerIdAndReadAtIsNullOrderByEventAtDesc(player.getId(), page);
+        PageRequest page = PageRequest.of(0, REPORT_PAGE);
+        String f = filter == null || filter.isBlank() ? "all" : filter.toLowerCase(java.util.Locale.ROOT);
+        if (!f.equals("all") && !f.equals("starred") && !f.equals("unread") && !REPORT_FILTERS.containsKey(f)) {
+            throw GameException.badRequest("REPORT_BAD_FILTER", "Filtro de relatórios desconhecido.");
+        }
+        String text = search == null ? "" : search.strip();
+        if (text.length() > 60) {
+            throw GameException.badRequest("REPORT_SEARCH_TOO_LONG", "Busque por no máximo 60 caracteres.");
+        }
+        List<GameReport> found = !text.isEmpty() ? searchReports(player.getId(), text, f) : switch (f) {
+            case "all" -> reportRepository.findAllByPlayerIdOrderByEventAtDescIdDesc(player.getId(), page);
+            case "starred" -> reportRepository.findAllByPlayerIdAndStarredTrueOrderByEventAtDescIdDesc(player.getId(), page);
+            case "unread" -> reportRepository.findAllByPlayerIdAndReadAtIsNullOrderByEventAtDescIdDesc(player.getId(), page);
             default -> {
                 List<String> kinds = REPORT_FILTERS.get(f);
                 if (kinds == null) {
                     throw GameException.badRequest("REPORT_BAD_FILTER", "Filtro de relatórios desconhecido.");
                 }
-                yield reportRepository.findAllByPlayerIdAndKindInOrderByEventAtDesc(player.getId(), kinds, page);
+                yield reportRepository.findAllByPlayerIdAndKindInOrderByEventAtDescIdDesc(player.getId(), kinds, page);
             }
         };
-        List<ReportSummary> reports = found.stream()
-                .map(report -> new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(),
-                        report.getReadAt() != null, report.isStarred()))
-                .toList();
+        List<ReportSummary> reports = found.stream().map(this::summary).toList();
         return new ReportListResponse(reportRepository.countByPlayerIdAndReadAtIsNull(player.getId()), reports);
+    }
+
+    private static final int REPORT_PAGE = 100;
+
+    /** Title search, then the screen's filter on what was found. */
+    private List<GameReport> searchReports(UUID playerId, String text, String filter) {
+        String escaped = text.toLowerCase(java.util.Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        List<String> kinds = REPORT_FILTERS.get(filter);
+        return reportRepository.search(playerId, "%" + escaped + "%", PageRequest.of(0, REPORT_PAGE * 3)).stream()
+                .filter(r -> switch (filter) {
+                    case "starred" -> r.isStarred();
+                    case "unread" -> r.getReadAt() == null;
+                    case "all" -> true;
+                    default -> kinds.contains(r.getKind());
+                })
+                .limit(REPORT_PAGE)
+                .toList();
+    }
+
+    private static final Set<String> ATTACKER_KINDS = Set.of("ATTACK_WON", "ATTACK_LOST", "SCOUT", "CONQUEST");
+    private static final Set<String> DEFENDER_KINDS = Set.of("DEFENSE_WON", "DEFENSE_LOST", "VILLAGE_LOST");
+
+    private ReportSummary summary(GameReport report) {
+        boolean attacker = ATTACKER_KINDS.contains(report.getKind());
+        if (!attacker && !DEFENDER_KINDS.contains(report.getKind())) {
+            return new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(),
+                    report.getReadAt() != null, report.isStarred(), null, null, null);
+        }
+        JsonNode body = objectMapper.readTree(report.getPayload());
+        Long loot = null;
+        Long capacity = null;
+        JsonNode haul = body.path("loot");
+        if (attacker && body.path("attackerWon").asBoolean(false) && haul.path("capacity").asLong(0) > 0) {
+            loot = haul.path("wood").asLong(0) + haul.path("stone").asLong(0) + haul.path("iron").asLong(0);
+            capacity = haul.path("capacity").asLong(0);
+        }
+        return new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(),
+                report.getReadAt() != null, report.isStarred(), result(report.getKind(), body), loot, capacity);
+    }
+
+    /** GREEN, YELLOW or RED from the reader's side of the battle; null when the report is not a battle. */
+    static String result(String kind, JsonNode body) {
+        boolean attacker = ATTACKER_KINDS.contains(kind);
+        if (!attacker && !DEFENDER_KINDS.contains(kind)) {
+            return null;
+        }
+        if (kind.equals("ATTACK_LOST") || kind.equals("DEFENSE_LOST") || kind.equals("VILLAGE_LOST")) {
+            return "RED";
+        }
+        JsonNode side = body.path(attacker ? "attackerTroops" : "defenderTroops");
+        long sent = 0;
+        long lost = 0;
+        for (var entry : side.path("units").properties()) {
+            sent += entry.getValue().asLong(0);
+        }
+        for (var entry : side.path("lost").properties()) {
+            lost += entry.getValue().asLong(0);
+        }
+        if (attacker && sent > 0 && lost >= sent) {
+            return "RED";
+        }
+        return lost == 0 ? "GREEN" : "YELLOW";
     }
 
     @Transactional
@@ -420,8 +487,7 @@ public class WarService {
     public ReportSummary starReport(String authorizationHeader, UUID reportId, boolean starred) {
         GameReport report = ownReport(authorizationHeader, reportId);
         report.setStarred(starred);
-        return new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(),
-                report.getReadAt() != null, report.isStarred());
+        return summary(report);
     }
 
     @Transactional
@@ -430,13 +496,20 @@ public class WarService {
         if (report.getReadAt() == null) {
             report.setReadAt(access.now());
         }
+        JsonNode body = objectMapper.readTree(report.getPayload());
+        PageRequest one = PageRequest.of(0, 1);
+        List<UUID> older = reportRepository.olderThan(report.getPlayerId(), report.getEventAt(), report.getId(), one);
+        List<UUID> newer = reportRepository.newerThan(report.getPlayerId(), report.getEventAt(), report.getId(), one);
         return new ReportResponse(
                 report.getId(),
                 report.getKind(),
                 report.getTitle(),
                 report.getEventAt(),
-                objectMapper.readTree(report.getPayload()),
-                report.isStarred()
+                body,
+                report.isStarred(),
+                result(report.getKind(), body),
+                older.isEmpty() ? null : older.get(0),
+                newer.isEmpty() ? null : newer.get(0)
         );
     }
 

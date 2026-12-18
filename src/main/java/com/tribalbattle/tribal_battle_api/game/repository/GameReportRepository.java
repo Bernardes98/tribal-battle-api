@@ -15,17 +15,31 @@ import java.util.UUID;
 
 public interface GameReportRepository extends JpaRepository<GameReport, UUID> {
 
-    List<GameReport> findAllByPlayerIdOrderByEventAtDesc(UUID playerId, Pageable pageable);
+    List<GameReport> findAllByPlayerIdOrderByEventAtDescIdDesc(UUID playerId, Pageable pageable);
 
     long countByPlayerIdAndReadAtIsNull(UUID playerId);
 
-    List<GameReport> findAllByPlayerIdAndKindInOrderByEventAtDesc(UUID playerId, Collection<String> kinds, Pageable pageable);
+    List<GameReport> findAllByPlayerIdAndKindInOrderByEventAtDescIdDesc(UUID playerId, Collection<String> kinds, Pageable pageable);
 
-    List<GameReport> findAllByPlayerIdAndStarredTrueOrderByEventAtDesc(UUID playerId, Pageable pageable);
+    List<GameReport> findAllByPlayerIdAndStarredTrueOrderByEventAtDescIdDesc(UUID playerId, Pageable pageable);
 
-    List<GameReport> findAllByPlayerIdAndReadAtIsNullOrderByEventAtDesc(UUID playerId, Pageable pageable);
+    List<GameReport> findAllByPlayerIdAndReadAtIsNullOrderByEventAtDescIdDesc(UUID playerId, Pageable pageable);
 
     List<GameReport> findAllByPlayerIdAndIdIn(UUID playerId, Collection<UUID> ids);
+
+    /** Reports whose title contains {@code pattern} (already lower case, with % around it), newest first. */
+    @Query("select r from GameReport r where r.playerId = :playerId and lower(r.title) like :pattern escape '\\' order by r.eventAt desc, r.id desc")
+    List<GameReport> search(@Param("playerId") UUID playerId, @Param("pattern") String pattern, Pageable pageable);
+
+    /** The report just older than the given one, in the list's order. */
+    @Query("select r.id from GameReport r where r.playerId = :playerId and (r.eventAt < :eventAt or (r.eventAt = :eventAt and r.id < :id))"
+            + " order by r.eventAt desc, r.id desc")
+    List<UUID> olderThan(@Param("playerId") UUID playerId, @Param("eventAt") Instant eventAt, @Param("id") UUID id, Pageable pageable);
+
+    /** The report just newer than the given one, in the list's order. */
+    @Query("select r.id from GameReport r where r.playerId = :playerId and (r.eventAt > :eventAt or (r.eventAt = :eventAt and r.id > :id))"
+            + " order by r.eventAt asc, r.id asc")
+    List<UUID> newerThan(@Param("playerId") UUID playerId, @Param("eventAt") Instant eventAt, @Param("id") UUID id, Pageable pageable);
 
     @Modifying
     @Query("update GameReport r set r.readAt = :now where r.playerId = :playerId and r.readAt is null")

@@ -170,9 +170,10 @@ public class GameController {
     public ReportListResponse reports(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable UUID worldId,
-            @RequestParam(required = false) String filter
+            @RequestParam(required = false) String filter,
+            @RequestParam(required = false) String q
     ) {
-        return war.reports(authorization, worldId, filter);
+        return war.reports(authorization, worldId, filter, q);
     }
 
     @PostMapping("/worlds/{worldId}/reports/read-all")

@@ -797,3 +797,17 @@ As medalhas (seção 11) agora têm nível e cada uma libera um **título** que 
   - nas medalhas do perfil (`GET /players/{id}/medals`, que ganhou `tier` e `title`).
 - Guardado em `game_player.title`, com o código da medalha (migração 043).
 - Cada medalha nova é gravada numa transação própria. Duas leituras ao mesmo tempo não conflitam mais ao liberar a mesma medalha.
+
+## 45. Relatórios melhores
+
+- **Resultado na lista:** cada item de `GET /worlds/{w}/reports` traz `result`, sempre do ponto de vista de quem lê:
+  - `GREEN`: venceu sem perdas;
+  - `YELLOW`: venceu com perdas;
+  - `RED`: perdeu, ou o ataque perdeu todas as tropas;
+  - `null`: o relatório não é de batalha.
+- **Saque na lista:** ataques vencidos trazem `loot` (total saqueado) e `lootCapacity` (quanto as tropas podiam carregar).
+- **Busca:** `?q=texto` procura no título, sem diferenciar maiúsculas, e combina com `filter`.
+  - `%` e `_` contam como texto comum.
+  - O limite é de 60 caracteres (erro `REPORT_SEARCH_TOO_LONG`).
+- **Navegação:** `GET /reports/{id}` traz `result`, `previousId` (o relatório mais antigo ao lado) e `nextId` (o mais novo), na mesma ordem da lista.
+  - A ordem agora é por data e, no empate, por id. Relatórios do mesmo instante não pulam de lugar.

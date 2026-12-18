@@ -93,14 +93,66 @@ class ReportOrganizeIntegrationTest {
                 .containsExactlyInAnyOrder(won.toString(), fresh.toString());
     }
 
+    @Test
+    void listShowsResultAndLootSearchesTitlesAndStepsBetweenReports() throws Exception {
+        Player me = newPlayer("cores");
+        UUID clean = report(me, "ATTACK_WON", "Ataque em Vila Alta", battle(true, "{\"LANCER\":10}", "{}", 300, 400));
+        UUID bloody = report(me, "ATTACK_WON", "Ataque em Vale Baixo", battle(true, "{\"LANCER\":10}", "{\"LANCER\":3}", 100, 280));
+        UUID wiped = report(me, "ATTACK_LOST", "Ataque em Vila 50%_x", battle(false, "{\"LANCER\":10}", "{\"LANCER\":10}", 0, 0));
+        UUID held = report(me, "DEFENSE_WON", "Defesa em Casa", "{\"attackerWon\":false,\"defenderTroops\":{\"units\":{\"LANCER\":5},\"lost\":{}}}");
+        UUID trade = report(me, "RESOURCES_RECEIVED", "Recursos", "{}");
+
+        JsonNode all = json(perform(get(list(me)), me).andExpect(status().isOk()));
+        assertThat(ids(all)).containsExactly(trade.toString(), held.toString(), wiped.toString(), bloody.toString(), clean.toString());
+        JsonNode rows = all.get("reports");
+        assertThat(rows.get(0).get("result").isNull()).isTrue();
+        assertThat(rows.get(1).get("result").asText()).isEqualTo("GREEN");
+        assertThat(rows.get(2).get("result").asText()).isEqualTo("RED");
+        assertThat(rows.get(2).get("loot").isNull()).isTrue();
+        assertThat(rows.get(3).get("result").asText()).isEqualTo("YELLOW");
+        assertThat(rows.get(3).get("loot").asLong()).isEqualTo(300);
+        assertThat(rows.get(3).get("lootCapacity").asLong()).isEqualTo(280);
+        assertThat(rows.get(4).get("result").asText()).isEqualTo("GREEN");
+        assertThat(rows.get(4).get("loot").asLong()).isEqualTo(900);
+
+        // Title search, case-insensitive, with the filter on top; % and _ are plain text.
+        assertThat(ids(json(perform(get(list(me) + "?q=VILA"), me)))).containsExactly(wiped.toString(), clean.toString());
+        assertThat(ids(json(perform(get(list(me) + "?q=vila&filter=defense"), me)))).isEmpty();
+        assertThat(ids(json(perform(get(list(me)).param("q", "50%_"), me)))).containsExactly(wiped.toString());
+        assertThat(ids(json(perform(get(list(me)).param("q", "%"), me)))).containsExactly(wiped.toString());
+        perform(get(list(me) + "?q=" + "a".repeat(61)), me).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REPORT_SEARCH_TOO_LONG"));
+
+        // Older and newer neighbours, in the list's order.
+        perform(get("/api/v1/game/reports/" + wiped), me).andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("RED"))
+                .andExpect(jsonPath("$.previousId").value(bloody.toString()))
+                .andExpect(jsonPath("$.nextId").value(held.toString()));
+        perform(get("/api/v1/game/reports/" + clean), me).andExpect(jsonPath("$.previousId").doesNotExist());
+        perform(get("/api/v1/game/reports/" + trade), me).andExpect(jsonPath("$.nextId").doesNotExist());
+    }
+
+    private static String battle(boolean won, String units, String lost, long each, long capacity) {
+        return "{\"attackerWon\":" + won + ",\"attackerTroops\":{\"units\":" + units + ",\"lost\":" + lost + "},"
+                + "\"loot\":{\"wood\":" + each + ",\"stone\":" + each + ",\"iron\":" + each + ",\"capacity\":" + capacity + "}}";
+    }
+
+    private static java.util.List<String> ids(JsonNode list) {
+        return list.get("reports").valueStream().map(r -> r.get("id").asText()).toList();
+    }
+
     private UUID report(Player p, String kind, String title) {
+        return report(p, kind, title, "{}");
+    }
+
+    private UUID report(Player p, String kind, String title, String payload) {
         clock.advance(Duration.ofSeconds(1));
         return reportRepository.save(GameReport.builder()
                 .worldId(UUID.fromString(p.worldId()))
                 .playerId(UUID.fromString(p.playerId()))
                 .kind(kind)
                 .title(title)
-                .payload("{}")
+                .payload(payload)
                 .eventAt(clock.instant())
                 .build()).getId();
     }
