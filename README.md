@@ -575,3 +575,23 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   formato de `GET /reports/{id}`, mais `sharedBy` e `sharedAt`.
   - Só membros atuais da tribo: os demais recebem `SHARED_REPORT_NOT_FOUND` (404).
   - A tribo desfeita apaga as cópias.
+
+## 31. Expedições
+
+- Aldeões saem para coletar recursos, uma expedição por vez por jogador. É a versão do jogo para um
+  depósito de recursos.
+- Sempre há três ofertas: **curta** (30 min), **média** (2 h) e **longa** (6 h).
+  - Cada uma vai a um lugar que decide o recurso que mais vem: Bosque dos lenhadores (madeira),
+    Pedreira abandonada (argila), Mina esquecida (ferro) ou Caravana de mercadores (equilibrado).
+  - O total é 450, 1.500 ou 3.600 recursos, com 90% a 110% de sorte, vezes um multiplicador pelos
+    pontos do jogador: 1x no começo, até 9x com 20.000 pontos.
+  - As ofertas são fixas para cada jogador e rodada. Coletar avança a rodada e traz três ofertas novas.
+- Endpoints:
+  - `GET /api/v1/game/worlds/{worldId}/expeditions` devolve `offers` (slot, lugar, duração e recompensa)
+    e `active` (a expedição fora, com `endsAt` e `ready`), ou `active: null`.
+  - `POST /api/v1/game/worlds/{worldId}/expeditions/{slot}/start` manda a oferta 0, 1 ou 2. A
+    recompensa fica fixa na saída.
+  - `POST /api/v1/game/villages/{villageId}/expeditions/collect` coleta na aldeia escolhida, até o
+    limite do Armazém.
+- Erros: `EXPEDITION_BUSY` (já há uma fora), `EXPEDITION_BAD_SLOT`, `EXPEDITION_NONE` (nada para
+  coletar), `EXPEDITION_NOT_READY` (ainda não voltou), e `WORLD_ENDED` com o mundo encerrado.

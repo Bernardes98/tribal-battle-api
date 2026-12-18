@@ -64,6 +64,31 @@ public class GamePlayer {
     @Column(name = "daily_claimed_on")
     private java.time.LocalDate dailyClaimedOn;
 
+    /** How many expeditions were collected: picks the next set of offers. */
+    @Builder.Default
+    @Column(name = "expedition_round", nullable = false)
+    private int expeditionRound = 0;
+
+    /** The offer (0..2) out on an expedition now, or null. */
+    @Column(name = "expedition_slot")
+    private Integer expeditionSlot;
+
+    @Column(name = "expedition_started_at")
+    private java.time.Instant expeditionStartedAt;
+
+    @Column(name = "expedition_ends_at")
+    private java.time.Instant expeditionEndsAt;
+
+    /** What the expedition out now brings back, fixed when it left. */
+    @Column(name = "expedition_wood")
+    private Long expeditionWood;
+
+    @Column(name = "expedition_stone")
+    private Long expeditionStone;
+
+    @Column(name = "expedition_iron")
+    private Long expeditionIron;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
