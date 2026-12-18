@@ -747,3 +747,17 @@ Todo dia há 3 missões do dia e toda semana (a partir de segunda) 3 missões da
 - `POST /api/v1/game/worlds/{worldId}/missions/claim` com `{ period, metric, villageId }`: paga a recompensa na aldeia escolhida, até o limite do Armazém (como o baú diário). Só vale para missões do período atual; as não resgatadas somem quando ele termina.
 - A contagem usa um `UPDATE` atômico na tabela `game_mission_progress` (uma linha por jogador, período e tipo), então ações simultâneas não perdem pontos.
 - Erros: `MISSION_VILLAGE`, `MISSION_INVALID`, `MISSION_NOT_FOUND`, `MISSION_NOT_DONE`, `MISSION_ALREADY_CLAIMED`.
+
+## 42. Rotas de comércio
+
+Envios automáticos e repetidos de recursos entre as aldeias do próprio jogador.
+
+- `GET /api/v1/game/worlds/{worldId}/trade-routes`: as rotas do jogador e os limites (`maxRoutes` 20, intervalo de 60 a 1.440 min).
+- `POST` no mesmo caminho cria uma rota com `{ originVillageId, targetVillageId, send: {wood, stone, iron}, keep: {wood, stone, iron}, intervalMinutes, active }`. Para mudar ou pausar (`active: false`) uma rota, use `PUT /{routeId}`; para apagar, `DELETE /{routeId}`.
+- A cada `app.game.scheduler.trade-route-delay-ms` (30 s), as rotas vencidas enviam mercadores:
+  - leva até `send` de cada recurso, sem deixar o estoque da origem abaixo de `keep`;
+  - se os mercadores livres não bastarem, a carga é reduzida na mesma proporção;
+  - a próxima viagem fica para depois do intervalo. Se nada saiu (`NO_RESOURCES`, `NO_MERCHANTS` ou `NO_MARKET`), a rota tenta de novo em 15 min.
+- Cada rota guarda `lastStatus`, `lastRunAt` e `lastSent`. Os envios contam para as missões de mercado.
+- Se uma das aldeias muda de dono, a rota é apagada. Ao retomar uma rota pausada, ela roda na hora.
+- Erros: `ROUTE_VILLAGES`, `ROUTE_AMOUNT`, `ROUTE_INTERVAL`, `ROUTE_LIMIT`, `ROUTE_NOT_FOUND`.

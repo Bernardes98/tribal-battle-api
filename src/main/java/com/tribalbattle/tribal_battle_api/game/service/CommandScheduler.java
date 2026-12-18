@@ -26,6 +26,7 @@ public class CommandScheduler {
     private final DominationService domination;
     private final PointsHistoryService pointsHistory;
     private final BuildTemplateRunner buildTemplates;
+    private final TradeRouteRunner tradeRoutes;
 
     @Scheduled(fixedDelayString = "${app.game.scheduler.delay-ms:1000}")
     public void tick() {
@@ -70,6 +71,15 @@ public class CommandScheduler {
             buildTemplates.run(gameClock.instant());
         } catch (RuntimeException exception) {
             log.debug("Build templates skipped", exception);
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${app.game.scheduler.trade-route-delay-ms:30000}", initialDelayString = "${app.game.scheduler.trade-route-initial-delay-ms:15000}")
+    public void tradeRoutes() {
+        try {
+            tradeRoutes.run(gameClock.instant());
+        } catch (RuntimeException exception) {
+            log.debug("Trade routes skipped", exception);
         }
     }
 }
