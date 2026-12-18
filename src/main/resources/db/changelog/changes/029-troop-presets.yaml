@@ -1,0 +1,41 @@
+databaseChangeLog:
+  - changeSet:
+      id: 029-troop-presets
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_troop_preset
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_troop_preset } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: name, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addForeignKeyConstraint:
+            constraintName: fk_game_troop_preset_player
+            baseTableName: game_troop_preset
+            baseColumnNames: player_id
+            referencedTableName: game_player
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: game_troop_preset
+            indexName: idx_game_troop_preset_player
+            columns:
+              - column: { name: player_id }
+        - createTable:
+            tableName: game_troop_preset_unit
+            columns:
+              - column: { name: preset_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: unit, type: VARCHAR(30), constraints: { nullable: false } }
+              - column: { name: amount, type: INTEGER, constraints: { nullable: false } }
+        - addPrimaryKey:
+            constraintName: pk_game_troop_preset_unit
+            tableName: game_troop_preset_unit
+            columnNames: preset_id, unit
+        - addForeignKeyConstraint:
+            constraintName: fk_game_troop_preset_unit_preset
+            baseTableName: game_troop_preset_unit
+            baseColumnNames: preset_id
+            referencedTableName: game_troop_preset
+            referencedColumnNames: id
+            onDelete: CASCADE

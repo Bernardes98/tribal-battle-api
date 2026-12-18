@@ -540,3 +540,22 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   de sistema ("fundou", "entrou") já conta como lida. Quem entra começa do próprio aviso de entrada e
   pode ler o que foi dito antes.
 - Quando um jogador sai do mundo, as linhas dele ficam, sem autor. A tribo desfeita apaga o chat.
+
+## 29. Predefinições de tropas
+
+- Conjuntos de tropas com nome ("Saque leve", "Nobre + escolta") que o jogador salva uma vez e usa
+  em todas as suas aldeias do mundo, em `/api/v1/game/worlds/{worldId}/presets`:
+  - `GET` devolve `{ presets: [{ id, name, units }], max }`, em ordem de nome (sem diferenciar
+    acentos e maiúsculas);
+  - `POST` com `{ "name", "units": { "RIDER": 20, ... } }` cria uma (201);
+  - `PUT /{presetId}` troca o nome e as tropas;
+  - `DELETE /{presetId}` apaga.
+  - Todas as respostas devolvem a lista atualizada.
+- Regras:
+  - Nome de 1 a 30 letras; espaços extras são removidos. Senão, `PRESET_BAD_NAME` (400).
+  - Nomes não se repetem, sem diferenciar maiúsculas: `PRESET_NAME_TAKEN` (409).
+  - Pelo menos uma tropa (`PRESET_EMPTY`), unidades conhecidas (`UNKNOWN_UNIT`) e até 100.000 de
+    cada (`COMMAND_INVALID_AMOUNT`). Quantidades 0 são ignoradas. Herói e Emissário podem entrar.
+  - Até 20 por jogador: `PRESET_LIMIT` (409).
+  - A predefinição de outro jogador responde `PRESET_NOT_FOUND` (404).
+- A predefinição só preenche o formulário: o envio continua passando pelas regras normais da Praça.
