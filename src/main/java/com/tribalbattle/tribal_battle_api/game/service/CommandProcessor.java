@@ -30,6 +30,7 @@ import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameWorldRepository;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import com.tribalbattle.tribal_battle_api.game.rules.CombatResolver;
+import com.tribalbattle.tribal_battle_api.game.rules.Missions;
 import com.tribalbattle.tribal_battle_api.game.rules.CommandType;
 import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
@@ -80,6 +81,7 @@ public class CommandProcessor {
     private final TransactionTemplate transactionTemplate;
     private final TribeChatLog tribeChat;
     private final TribeBonusSync bonusSync;
+    private final MissionTracker missionTracker;
     private final ReentrantLock lock = new ReentrantLock();
 
     /** Luck source; replaceable in tests. */
@@ -100,8 +102,10 @@ public class CommandProcessor {
             FarmResultRepository farmResultRepository,
             PlatformTransactionManager transactionManager,
             TribeChatLog tribeChat,
-            TribeBonusSync bonusSync
+            TribeBonusSync bonusSync,
+            MissionTracker missionTracker
     ) {
+        this.missionTracker = missionTracker;
         this.tribeChat = tribeChat;
         this.bonusSync = bonusSync;
         this.farmResultRepository = farmResultRepository;
@@ -414,6 +418,11 @@ public class CommandProcessor {
         if (outcome.battle()) {
             featRecorder.record(command.getWorldId(), defenderBefore.playerId(), at, 0, population(attackerLost), 0, 0);
         }
+        // Daily and weekly missions
+        if (outcome.battle() && outcome.attackerWon()) {
+            missionTracker.add(origin.getPlayerId(), Missions.Metric.WIN, 1, at);
+        }
+        missionTracker.add(origin.getPlayerId(), Missions.Metric.LOOT, loot[0] + loot[1] + loot[2], at);
 
         // Reports
         VillageRef attackerRef = ref(origin);

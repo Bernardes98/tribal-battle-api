@@ -730,3 +730,20 @@ Para quem vai ficar fora: durante as férias ninguém ataca as aldeias do jogado
   - apoio, mercado, construção, modelos e recrutamento seguem normalmente;
   - o mapa traz `vacationUntil` em cada aldeia do jogador.
 - Erros: `VACATION_DAYS`, `VACATION_ALREADY`, `VACATION_COOLDOWN`, `VACATION_NONE`.
+
+## 41. Missões diárias e semanais
+
+Todo dia há 3 missões do dia e toda semana (a partir de segunda) 3 missões da semana, sorteadas em rodízio entre cinco tipos. Todos os jogadores do mundo recebem as mesmas.
+
+| Tipo | Conta | Dia | Semana |
+| --- | --- | --- | --- |
+| `BUILD` | níveis colocados na fila (inclusive pelos modelos) | 3 | 30 |
+| `RECRUIT` | tropas colocadas na fila (o Herói não conta) | 40 | 500 |
+| `WIN` | ataques vencidos | 2 | 20 |
+| `LOOT` | recursos saqueados | 1.500 | 25.000 |
+| `TRADE` | recursos enviados pelo mercado ou trocados em ofertas | 1.000 | 15.000 |
+
+- `GET /api/v1/game/worlds/{worldId}/missions`: blocos `day` e `week` (`start`, `endsAt`, `missions` com `title`, `target`, `progress`, `completed`, `claimed`, `reward`) e `claimable` (concluídas e ainda não resgatadas).
+- `POST /api/v1/game/worlds/{worldId}/missions/claim` com `{ period, metric, villageId }`: paga a recompensa na aldeia escolhida, até o limite do Armazém (como o baú diário). Só vale para missões do período atual; as não resgatadas somem quando ele termina.
+- A contagem usa um `UPDATE` atômico na tabela `game_mission_progress` (uma linha por jogador, período e tipo), então ações simultâneas não perdem pontos.
+- Erros: `MISSION_VILLAGE`, `MISSION_INVALID`, `MISSION_NOT_FOUND`, `MISSION_NOT_DONE`, `MISSION_ALREADY_CLAIMED`.

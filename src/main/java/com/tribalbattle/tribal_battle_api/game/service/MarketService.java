@@ -19,6 +19,7 @@ import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import com.tribalbattle.tribal_battle_api.game.rules.CombatResolver;
 import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.MarketRules;
+import com.tribalbattle.tribal_battle_api.game.rules.Missions;
 import com.tribalbattle.tribal_battle_api.game.rules.ResourceType;
 import com.tribalbattle.tribal_battle_api.game.rules.Resources;
 import com.tribalbattle.tribal_battle_api.game.service.GameAccess.VillageContext;
@@ -45,6 +46,7 @@ import java.util.stream.Collectors;
 public class MarketService {
 
     private final GameAccess access;
+    private final MissionTracker missionTracker;
     private final GameVillageRepository villageRepository;
     private final GamePlayerRepository playerRepository;
     private final GameTransportRepository transportRepository;
@@ -113,6 +115,7 @@ public class MarketService {
                 .arrivesAt(ctx.now().plusMillis(MarketRules.travelMillis(distance, ctx.world().getUnitSpeed())))
                 .trade(false)
                 .build());
+        missionTracker.add(village.getPlayerId(), Missions.Metric.TRADE, total, ctx.now());
         return marketOf(village);
     }
 
@@ -227,6 +230,8 @@ public class MarketService {
         transportRepository.save(transport(seller, buyer, single(offer.getOfferResource(), offer.getOfferAmount()),
                 offer.getMerchants(), ctx.now(), travel));
         transportRepository.save(transport(buyer, seller, payment, buyerMerchants, ctx.now(), travel));
+        missionTracker.add(buyer.getPlayerId(), Missions.Metric.TRADE, offer.getWantAmount(), ctx.now());
+        missionTracker.add(seller.getPlayerId(), Missions.Metric.TRADE, offer.getOfferAmount(), ctx.now());
         return marketOf(buyer);
     }
 

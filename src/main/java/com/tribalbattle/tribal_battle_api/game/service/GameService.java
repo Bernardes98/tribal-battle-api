@@ -5,6 +5,7 @@ import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildOrderResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingDefinition;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.BuildingResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.EffectResponse;
+import com.tribalbattle.tribal_battle_api.game.rules.Missions;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingEffects;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.GameConfigResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.HospitalResponse;
@@ -65,6 +66,7 @@ public class GameService {
     private final EmissaryPricing emissaryPricing;
     private final Clock gameClock;
     private final TribeBonusSync bonusSync;
+    private final MissionTracker missionTracker;
 
     /** Beginner protection at speed 1; divided by the world speed. Zero turns it off. */
     @org.springframework.beans.factory.annotation.Value("${app.game.beginner-protection:P3D}")
@@ -215,6 +217,7 @@ public class GameService {
         Context context = load(authorizationHeader, villageId);
         GameAccess.requireOpen(context.world());
         VillageEngine.enqueueBuild(context.village(), parseBuilding(building), buildSpeed(context.world(), context.now()), context.now());
+        missionTracker.add(context.village().getPlayerId(), Missions.Metric.BUILD, 1, context.now());
         return save(context);
     }
 
@@ -254,6 +257,9 @@ public class GameService {
         if (coins > 0) {
             village.setCoins(village.coinCount() - coins);
             order.setCoins(coins);
+        }
+        if (type != UnitType.HERO) {
+            missionTracker.add(village.getPlayerId(), Missions.Metric.RECRUIT, amount, context.now());
         }
         return save(context);
     }

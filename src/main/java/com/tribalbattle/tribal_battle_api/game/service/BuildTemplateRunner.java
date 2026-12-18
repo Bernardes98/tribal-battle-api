@@ -6,6 +6,7 @@ import com.tribalbattle.tribal_battle_api.game.entity.GameWorld;
 import com.tribalbattle.tribal_battle_api.game.repository.GameBuildTemplateRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameWorldRepository;
+import com.tribalbattle.tribal_battle_api.game.rules.Missions;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -28,9 +29,12 @@ public class BuildTemplateRunner {
     private final GameWorldRepository worldRepository;
     private final GameBuildTemplateRepository templateRepository;
     private final TransactionTemplate transactions;
+    private final MissionTracker missionTracker;
 
     public BuildTemplateRunner(GameVillageRepository villageRepository, GameWorldRepository worldRepository,
-                               GameBuildTemplateRepository templateRepository, PlatformTransactionManager transactionManager) {
+                               GameBuildTemplateRepository templateRepository, PlatformTransactionManager transactionManager,
+                               MissionTracker missionTracker) {
+        this.missionTracker = missionTracker;
         this.villageRepository = villageRepository;
         this.worldRepository = worldRepository;
         this.templateRepository = templateRepository;
@@ -71,6 +75,7 @@ public class BuildTemplateRunner {
         VillageEngine.synchronize(village, world.getSpeed(), now);
         int queued = BuildTemplatePlanner.fill(village, template.getSteps(), GameService.buildSpeed(world, now), now);
         villageRepository.save(village);
+        missionTracker.add(village.getPlayerId(), Missions.Metric.BUILD, queued, now);
         return queued;
     }
 }

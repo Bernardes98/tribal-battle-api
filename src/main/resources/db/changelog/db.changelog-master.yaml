@@ -91,3 +91,5 @@ databaseChangeLog:
       file: db/changelog/changes/036-build-templates.yaml
   - include:
       file: db/changelog/changes/037-vacation.yaml
+  - include:
+      file: db/changelog/changes/038-missions.yaml

@@ -16,6 +16,7 @@ import com.tribalbattle.tribal_battle_api.game.entity.GameVillage;
 import com.tribalbattle.tribal_battle_api.game.entity.GameWorld;
 import com.tribalbattle.tribal_battle_api.game.repository.GameBuildTemplateRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
+import com.tribalbattle.tribal_battle_api.game.rules.Missions;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class BuildTemplateService {
     private final GameAccess access;
     private final GameBuildTemplateRepository templateRepository;
     private final GameVillageRepository villageRepository;
+    private final MissionTracker missionTracker;
 
     @Transactional
     public TemplatesResponse overview(String authorizationHeader, UUID worldId) {
@@ -100,7 +102,9 @@ public class BuildTemplateService {
             GameAccess.requireOpen(context.world());
             GameBuildTemplate template = owned(context.player(), request.templateId());
             village.setBuildTemplateId(template.getId());
-            BuildTemplatePlanner.fill(village, template.getSteps(), GameService.buildSpeed(context.world(), context.now()), context.now());
+            int queued = BuildTemplatePlanner.fill(village, template.getSteps(),
+                    GameService.buildSpeed(context.world(), context.now()), context.now());
+            missionTracker.add(village.getPlayerId(), Missions.Metric.BUILD, queued, context.now());
         }
         villageRepository.saveAndFlush(village);
         return response(context.player(), context.world(), context.now());
