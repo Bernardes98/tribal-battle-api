@@ -841,3 +841,16 @@ Quando a semana termina (segunda-feira, 00:00 UTC), o pódio de cada ranking sem
   - Erros: `AWARD_NOT_FOUND`, `AWARD_ALREADY_CLAIMED`, `AWARD_VILLAGE`.
 - O perfil (`GET /players/{id}`) ganhou `trophies`, a lista de pódios do jogador.
 - Guardado na tabela `game_weekly_award` (migração 045).
+
+## 48. Últimas conquistas do mundo
+
+Toda vez que uma aldeia muda de dono, a conquista fica registrada com os nomes e as tribos de cada lado como estavam naquele momento.
+
+- **Registro:** `ConquestRecorder` grava a conquista quando o processador de comandos entrega a aldeia ao atacante. Guarda a aldeia, as coordenadas, os pontos, o novo dono e o antigo, com as tribos. O antigo dono fica vazio quando a aldeia era bárbara.
+- `GET /api/v1/game/worlds/{worldId}/conquests?filter=ALL|TRIBE|AGAINST` devolve:
+  - as 50 conquistas mais recentes, da mais nova para a mais antiga;
+  - `TRIBE` mostra só as conquistas da tribo do jogador, e `AGAINST` só as aldeias que a tribo perdeu. Sem tribo, essas listas vêm vazias e `hasTribe` é `false`;
+  - o resumo do mundo (`summary`): jogadores, tribos, aldeias, aldeias bárbaras e conquistas de hoje (dia no fuso do mundo).
+  - Erro: `CONQUEST_FILTER` para um filtro desconhecido.
+- O perfil (`GET /players/{id}`) ganhou `conquests`: as 10 últimas aldeias que o jogador tomou ou perdeu.
+- Guardado na tabela `game_conquest` (migração 046).

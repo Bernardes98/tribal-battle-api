@@ -82,6 +82,7 @@ public class CommandProcessor {
     private final TribeChatLog tribeChat;
     private final TribeBonusSync bonusSync;
     private final MissionTracker missionTracker;
+    private final ConquestRecorder conquestRecorder;
     private final ReentrantLock lock = new ReentrantLock();
 
     /** Luck source; replaceable in tests. */
@@ -103,8 +104,10 @@ public class CommandProcessor {
             PlatformTransactionManager transactionManager,
             TribeChatLog tribeChat,
             TribeBonusSync bonusSync,
-            MissionTracker missionTracker
+            MissionTracker missionTracker,
+            ConquestRecorder conquestRecorder
     ) {
+        this.conquestRecorder = conquestRecorder;
         this.missionTracker = missionTracker;
         this.tribeChat = tribeChat;
         this.bonusSync = bonusSync;
@@ -461,6 +464,8 @@ public class CommandProcessor {
                     loot[0] + loot[1] + loot[2], capacity);
         }
         if (conquered) {
+            conquestRecorder.record(command.getWorldId(), defenderBefore, target.getPoints() == null ? 0 : target.getPoints(),
+                    origin.getPlayerId(), at);
             // The tribes of both sides hear about it in their chat.
             String place = defenderBefore.name() + " (" + defenderBefore.x() + "|" + defenderBefore.y() + ")";
             String winner = attackerRef.playerName();

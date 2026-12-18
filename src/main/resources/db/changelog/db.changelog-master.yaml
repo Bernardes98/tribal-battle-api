@@ -107,3 +107,5 @@ databaseChangeLog:
       file: db/changelog/changes/044-player-settings.yaml
   - include:
       file: db/changelog/changes/045-weekly-awards.yaml
+  - include:
+      file: db/changelog/changes/046-conquests.yaml

@@ -111,6 +111,59 @@ class ConquestAndTribeIntegrationTest {
     }
 
     @Test
+    void conquestsShowInTheWorldFeedAndInBothProfiles() throws Exception {
+        Player conqueror = newPlayer("feed");
+        Player victim = newPlayer("feedv");
+        Player bystander = newPlayer("feedb");
+        String tag = "F" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
+        perform(post("/api/v1/game/worlds/" + conqueror.worldId() + "/tribes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Feed " + tag + "\",\"tag\":\"" + tag + "\"}"), conqueror)
+                .andExpect(status().isCreated());
+        String feed = "/api/v1/game/worlds/" + conqueror.worldId() + "/conquests";
+        long todayBefore = json(perform(get(feed), bystander)).get("summary").get("conquestsToday").asLong();
+        int points = villageRepository.findById(UUID.fromString(victim.villageId())).orElseThrow().getPoints();
+
+        give(conqueror.villageId(), UnitType.RAIDER, 500);
+        give(conqueror.villageId(), UnitType.EMISSARY, 4);
+        send(conqueror, victim.villageId(), "{\"RAIDER\":300,\"EMISSARY\":4}");
+        clock.advance(Duration.ofHours(30));
+
+        // Anyone in the world sees it, newest first, with the world summary.
+        JsonNode all = json(perform(get(feed), bystander).andExpect(status().isOk()));
+        JsonNode first = all.get("conquests").get(0);
+        assertThat(all.get("filter").asText()).isEqualTo("ALL");
+        assertThat(all.get("hasTribe").asBoolean()).isFalse();
+        assertThat(first.get("villageId").asText()).isEqualTo(victim.villageId());
+        assertThat(first.get("points").asInt()).isEqualTo(points);
+        assertThat(first.get("winner").get("playerName").asText()).isEqualTo(conqueror.name());
+        assertThat(first.get("winner").get("tribeTag").asText()).isEqualTo(tag);
+        assertThat(first.get("loser").get("playerName").asText()).isEqualTo(victim.name());
+        assertThat(first.get("loser").get("tribeTag").isNull()).isTrue();
+        JsonNode summary = all.get("summary");
+        assertThat(summary.get("players").asLong()).isGreaterThanOrEqualTo(3);
+        assertThat(summary.get("villages").asLong()).isGreaterThanOrEqualTo(summary.get("barbarianVillages").asLong());
+        assertThat(summary.get("conquestsToday").asLong()).isBetween(0L, todayBefore + 1);
+
+        // The tribe filters: won by my tribe, lost by my tribe; without a tribe both are empty.
+        assertThat(json(perform(get(feed).param("filter", "tribe"), conqueror)).get("conquests").get(0)
+                .get("villageId").asText()).isEqualTo(victim.villageId());
+        assertThat(json(perform(get(feed).param("filter", "against"), conqueror)).get("conquests").toString())
+                .doesNotContain(victim.villageId());
+        perform(get(feed).param("filter", "tribe"), bystander)
+                .andExpect(jsonPath("$.hasTribe").value(false))
+                .andExpect(jsonPath("$.conquests.length()").value(0));
+        perform(get(feed).param("filter", "nope"), bystander)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CONQUEST_FILTER"));
+
+        // Both profiles list it.
+        perform(get("/api/v1/game/players/" + conqueror.playerId()), bystander)
+                .andExpect(jsonPath("$.conquests[0].villageId").value(victim.villageId()));
+        perform(get("/api/v1/game/players/" + victim.playerId()), bystander)
+                .andExpect(jsonPath("$.conquests[0].winner.playerId").value(conqueror.playerId()));
+    }
+
+    @Test
     void cannotAttackOwnVillageNorSendEmissariesTooFar() throws Exception {
         Player player = newPlayer("self");
         give(player.villageId(), UnitType.EMISSARY, 1);

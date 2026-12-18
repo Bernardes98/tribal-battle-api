@@ -91,6 +91,8 @@ public final class TribeDtos {
             String title,
             /** Podium places in the weekly feat rankings, newest first. */
             java.util.List<WeeklyAwardDtos.TrophyResponse> trophies,
+            /** Latest villages the player took or lost. */
+            java.util.List<ConquestDtos.ConquestResponse> conquests,
             /** True when this is the viewer's own profile. */
             boolean mine
     ) {

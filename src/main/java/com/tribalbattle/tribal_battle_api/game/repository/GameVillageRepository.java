@@ -67,6 +67,8 @@ public interface GameVillageRepository extends JpaRepository<GameVillage, UUID> 
 
     long countByWorldIdAndPlayerIdIsNotNull(UUID worldId);
 
+    long countByWorldId(UUID worldId);
+
     /** Villages per tribe in a world, biggest first. */
     @Query("""
             select m.tribeId as tribeId, count(v) as villages

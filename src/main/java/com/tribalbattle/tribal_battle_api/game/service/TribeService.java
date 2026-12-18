@@ -67,6 +67,7 @@ public class TribeService {
     private final GamePlayerFeatRepository featRepository;
     private final PointsHistoryService pointsHistory;
     private final WeeklyAwardService weeklyAwards;
+    private final ConquestService conquests;
 
     // ------------------------------------------------------------- my tribe
 
@@ -344,6 +345,7 @@ public class TribeService {
                 player.getAbout(),
                 Achievement.titleOf(player.getTitle()),
                 weeklyAwards.trophies(player.getId()),
+                conquests.history(player.getId()),
                 viewer.getId().equals(player.getId())
         );
     }

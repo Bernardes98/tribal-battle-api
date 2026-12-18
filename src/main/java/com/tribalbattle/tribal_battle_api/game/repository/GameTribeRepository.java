@@ -20,6 +20,8 @@ public interface GameTribeRepository extends JpaRepository<GameTribe, UUID> {
 
     List<GameTribe> findAllByWorldId(UUID worldId);
 
+    long countByWorldId(UUID worldId);
+
     /** Locks the row: donations and skill purchases change the treasury. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from GameTribe t where t.id = :id")
