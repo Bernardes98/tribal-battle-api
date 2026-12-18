@@ -89,6 +89,8 @@ public final class TribeDtos {
             String about,
             /** Title the player chose from their medals, or null. */
             String title,
+            /** Podium places in the weekly feat rankings, newest first. */
+            java.util.List<WeeklyAwardDtos.TrophyResponse> trophies,
             /** True when this is the viewer's own profile. */
             boolean mine
     ) {

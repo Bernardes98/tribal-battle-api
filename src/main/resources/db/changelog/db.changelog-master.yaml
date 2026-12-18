@@ -105,3 +105,5 @@ databaseChangeLog:
       file: db/changelog/changes/043-player-title.yaml
   - include:
       file: db/changelog/changes/044-player-settings.yaml
+  - include:
+      file: db/changelog/changes/045-weekly-awards.yaml

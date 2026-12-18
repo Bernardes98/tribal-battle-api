@@ -824,3 +824,20 @@ As preferências de avisos, som e visual agora ficam na conta do jogador e valem
 - `PUT` no mesmo caminho muda só os campos enviados. Um `sound` inválido dá erro `SETTINGS_SOUND` (400).
 - Guardado em `game_player.settings` como JSON (migração 044). Se o valor guardado não puder ser lido, valem os padrões.
 - A permissão de notificação do navegador depende de cada aparelho, por isso fica só no navegador.
+
+## 47. Prêmios semanais dos feitos
+
+Quando a semana termina (segunda-feira, 00:00 UTC), o pódio de cada ranking semanal de feitos (atacante, defensor, saqueador e conquistador) ganha um prêmio.
+
+- **Prêmios:** 1º lugar ganha 4.000, 2º ganha 2.500 e 3º ganha 1.500 de madeira, argila e ferro cada. Também ganham uma taça que aparece no perfil.
+- **Quem entra no pódio:** só quem pontuou na categoria. Empates são decididos de forma estável.
+- **Entrega:** `WeeklyAwardService.run` roda pelo agendador a cada 5 minutos (`app.game.scheduler.weekly-award-delay-ms`) e entrega a semana anterior uma única vez por mundo. A chave única (mundo, semana, categoria, lugar) impede entrega duplicada.
+- `GET /api/v1/game/worlds/{worldId}/weekly-awards` devolve:
+  - os prêmios do jogador ainda não resgatados (`pending`);
+  - o pódio da última semana entregue (`lastWeek` e `winners`);
+  - quando sai o próximo resultado (`nextAwardAt`);
+  - o valor de cada lugar (`prizes`).
+- `POST /api/v1/game/worlds/{worldId}/weekly-awards/{awardId}/claim` com `{ "villageId": "..." }` resgata o prêmio na aldeia, até o limite do armazém.
+  - Erros: `AWARD_NOT_FOUND`, `AWARD_ALREADY_CLAIMED`, `AWARD_VILLAGE`.
+- O perfil (`GET /players/{id}`) ganhou `trophies`, a lista de pódios do jogador.
+- Guardado na tabela `game_weekly_award` (migração 045).

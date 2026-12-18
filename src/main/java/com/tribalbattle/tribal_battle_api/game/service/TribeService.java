@@ -66,6 +66,7 @@ public class TribeService {
     private final TribeBonusSync bonusSync;
     private final GamePlayerFeatRepository featRepository;
     private final PointsHistoryService pointsHistory;
+    private final WeeklyAwardService weeklyAwards;
 
     // ------------------------------------------------------------- my tribe
 
@@ -342,6 +343,7 @@ public class TribeService {
                 player.getMotto(),
                 player.getAbout(),
                 Achievement.titleOf(player.getTitle()),
+                weeklyAwards.trophies(player.getId()),
                 viewer.getId().equals(player.getId())
         );
     }

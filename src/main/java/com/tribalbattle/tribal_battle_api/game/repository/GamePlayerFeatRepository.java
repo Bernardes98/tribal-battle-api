@@ -14,6 +14,8 @@ public interface GamePlayerFeatRepository extends JpaRepository<GamePlayerFeat, 
 
     Optional<GamePlayerFeat> findByPlayerIdAndWeekStart(UUID playerId, LocalDate weekStart);
 
+    List<GamePlayerFeat> findAllByWorldIdAndWeekStart(UUID worldId, LocalDate weekStart);
+
     interface FeatTotals {
         UUID getPlayerId();
 
