@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 034-report-star
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_report
+            columns:
+              - column:
+                  name: starred
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints: { nullable: false }

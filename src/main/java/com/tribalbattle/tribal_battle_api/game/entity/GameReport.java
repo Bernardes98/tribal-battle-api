@@ -49,4 +49,9 @@ public class GameReport {
 
     @Column(name = "read_at")
     private Instant readAt;
+
+    /** Starred reports stay apart from the rest and are skipped by "delete read". */
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean starred = false;
 }

@@ -289,13 +289,23 @@ public final class GameDtos {
     ) {
     }
 
-    public record ReportSummary(UUID id, String kind, String title, Instant eventAt, boolean read) {
+    public record ReportSummary(UUID id, String kind, String title, Instant eventAt, boolean read, boolean starred) {
+    }
+
+    /** Ids to delete, or to star / unstar. */
+    public record ReportIdsRequest(List<UUID> ids) {
+    }
+
+    public record ReportStarRequest(boolean starred) {
+    }
+
+    public record ReportBulkResponse(int changed) {
     }
 
     public record ReportListResponse(long unread, List<ReportSummary> reports) {
     }
 
-    public record ReportResponse(UUID id, String kind, String title, Instant eventAt, Object payload) {
+    public record ReportResponse(UUID id, String kind, String title, Instant eventAt, Object payload, boolean starred) {
     }
 
     // ------------------------------------------------------- static data

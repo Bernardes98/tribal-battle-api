@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -168,9 +169,39 @@ public class GameController {
     @Operation(summary = "Latest reports of the player")
     public ReportListResponse reports(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID worldId,
+            @RequestParam(required = false) String filter
+    ) {
+        return war.reports(authorization, worldId, filter);
+    }
+
+    @PostMapping("/worlds/{worldId}/reports/read-all")
+    @Operation(summary = "Mark every report as read")
+    public com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportBulkResponse readAllReports(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable UUID worldId
     ) {
-        return war.reports(authorization, worldId);
+        return war.markAllReportsRead(authorization, worldId);
+    }
+
+    @PostMapping("/worlds/{worldId}/reports/delete")
+    @Operation(summary = "Delete the given reports, or every read, unstarred report when ids is null")
+    public com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportBulkResponse deleteReports(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID worldId,
+            @RequestBody com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportIdsRequest request
+    ) {
+        return war.deleteReports(authorization, worldId, request.ids());
+    }
+
+    @PutMapping("/reports/{reportId}/star")
+    @Operation(summary = "Star or unstar a report")
+    public com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportSummary starReport(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID reportId,
+            @RequestBody com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportStarRequest request
+    ) {
+        return war.starReport(authorization, reportId, request.starred());
     }
 
     @GetMapping("/reports/{reportId}")

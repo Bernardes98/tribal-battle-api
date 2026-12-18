@@ -645,3 +645,20 @@ Duas regras simples que protegem quem defende (`NightAndMorale`):
   `GROUP_NOT_YOUR_VILLAGE` e `GROUP_NOT_FOUND`.
 - Uma aldeia pode estar em vários grupos. Quando o jogador perde a aldeia, ela some dos grupos dele.
   As aldeias saem na ordem em que foram fundadas.
+
+## 35. Relatórios organizados
+
+- A migração `034-report-star` adiciona `starred` em `game_report`.
+- `GET /api/v1/game/worlds/{worldId}/reports?filter=` filtra a lista. Os valores são `all` (padrão),
+  `unread`, `attack`, `defense`, `support`, `trade` e `starred`:
+  - `attack`: ataques, espionagens e conquistas;
+  - `defense`: defesas e aldeias perdidas;
+  - `support`: apoios;
+  - `trade`: trocas e recursos recebidos.
+  - Um filtro desconhecido responde `REPORT_BAD_FILTER`.
+- Cada relatório da lista e do detalhe traz `starred`.
+- `PUT /api/v1/game/reports/{id}/star` com `{ starred }` marca ou desmarca um favorito.
+- `POST /api/v1/game/worlds/{worldId}/reports/read-all` marca todos como lidos e devolve `{ changed }`.
+- `POST /api/v1/game/worlds/{worldId}/reports/delete` apaga relatórios:
+  - com `{ ids: [...] }`, apaga os escolhidos (até 500); ids de outros jogadores são ignorados;
+  - com `{ ids: null }`, apaga todos os lidos que não são favoritos.

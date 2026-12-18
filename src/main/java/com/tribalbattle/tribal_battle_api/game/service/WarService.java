@@ -8,6 +8,7 @@ import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.MovementsResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.TribeIncomingResponse;
 import com.tribalbattle.tribal_battle_api.game.entity.GameTribeMember;
 import com.tribalbattle.tribal_battle_api.game.repository.GameTribeMemberRepository;
+import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportBulkResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportListResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportResponse;
 import com.tribalbattle.tribal_battle_api.game.dto.GameDtos.ReportSummary;
@@ -350,15 +351,69 @@ public class WarService {
 
     @Transactional(readOnly = true)
     public ReportListResponse reports(String authorizationHeader, UUID worldId) {
+        return reports(authorizationHeader, worldId, null);
+    }
+
+    /** Report kinds behind each filter of the reports screen. */
+    public static final Map<String, List<String>> REPORT_FILTERS = Map.of(
+            "attack", List.of("ATTACK_WON", "ATTACK_LOST", "SCOUT", "CONQUEST"),
+            "defense", List.of("DEFENSE_WON", "DEFENSE_LOST", "VILLAGE_LOST"),
+            "support", List.of("SUPPORT_ARRIVED", "SUPPORT_RECEIVED"),
+            "trade", List.of("TRADE_RECEIVED", "RESOURCES_RECEIVED"));
+
+    @Transactional(readOnly = true)
+    public ReportListResponse reports(String authorizationHeader, UUID worldId, String filter) {
         AppUser user = access.requireUser(authorizationHeader);
         access.catchUp();
         GamePlayer player = access.requirePlayer(user, worldId);
-        List<ReportSummary> reports = reportRepository
-                .findAllByPlayerIdOrderByEventAtDesc(player.getId(), PageRequest.of(0, 100))
-                .stream()
-                .map(report -> new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(), report.getReadAt() != null))
+        PageRequest page = PageRequest.of(0, 100);
+        String f = filter == null || filter.isBlank() ? "all" : filter.toLowerCase();
+        List<GameReport> found = switch (f) {
+            case "all" -> reportRepository.findAllByPlayerIdOrderByEventAtDesc(player.getId(), page);
+            case "starred" -> reportRepository.findAllByPlayerIdAndStarredTrueOrderByEventAtDesc(player.getId(), page);
+            case "unread" -> reportRepository.findAllByPlayerIdAndReadAtIsNullOrderByEventAtDesc(player.getId(), page);
+            default -> {
+                List<String> kinds = REPORT_FILTERS.get(f);
+                if (kinds == null) {
+                    throw GameException.badRequest("REPORT_BAD_FILTER", "Filtro de relatórios desconhecido.");
+                }
+                yield reportRepository.findAllByPlayerIdAndKindInOrderByEventAtDesc(player.getId(), kinds, page);
+            }
+        };
+        List<ReportSummary> reports = found.stream()
+                .map(report -> new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(),
+                        report.getReadAt() != null, report.isStarred()))
                 .toList();
         return new ReportListResponse(reportRepository.countByPlayerIdAndReadAtIsNull(player.getId()), reports);
+    }
+
+    @Transactional
+    public ReportBulkResponse markAllReportsRead(String authorizationHeader, UUID worldId) {
+        GamePlayer player = access.requirePlayer(access.requireUser(authorizationHeader), worldId);
+        return new ReportBulkResponse(reportRepository.markAllRead(player.getId(), access.now()));
+    }
+
+    /** Deletes the given reports (starred ones too, since they were picked), or every read, unstarred one when ids is null. */
+    @Transactional
+    public ReportBulkResponse deleteReports(String authorizationHeader, UUID worldId, List<UUID> ids) {
+        GamePlayer player = access.requirePlayer(access.requireUser(authorizationHeader), worldId);
+        if (ids == null) {
+            return new ReportBulkResponse(reportRepository.deleteRead(player.getId()));
+        }
+        if (ids.size() > 500) {
+            throw GameException.badRequest("REPORT_TOO_MANY", "Apague no máximo 500 relatórios de uma vez.");
+        }
+        List<GameReport> own = reportRepository.findAllByPlayerIdAndIdIn(player.getId(), ids);
+        reportRepository.deleteAll(own);
+        return new ReportBulkResponse(own.size());
+    }
+
+    @Transactional
+    public ReportSummary starReport(String authorizationHeader, UUID reportId, boolean starred) {
+        GameReport report = ownReport(authorizationHeader, reportId);
+        report.setStarred(starred);
+        return new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(),
+                report.getReadAt() != null, report.isStarred());
     }
 
     @Transactional
@@ -372,7 +427,8 @@ public class WarService {
                 report.getKind(),
                 report.getTitle(),
                 report.getEventAt(),
-                objectMapper.readTree(report.getPayload())
+                objectMapper.readTree(report.getPayload()),
+                report.isStarred()
         );
     }
 
