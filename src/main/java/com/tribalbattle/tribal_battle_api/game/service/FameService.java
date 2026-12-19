@@ -57,6 +57,7 @@ public class FameService {
     private final GamePlayerFeatRepository featRepository;
     private final GameConquestRepository conquestRepository;
     private final ObjectMapper objectMapper;
+    private final SeasonService seasons;
 
     @Transactional
     public HallOfFameResponse hall(String authorizationHeader) {
@@ -81,7 +82,12 @@ public class FameService {
     /** Takes the snapshot of an ended world, once. */
     @Transactional
     public void record(GameWorld world) {
-        if (!world.isEnded() || fameRepository.existsById(world.getId())) {
+        if (!world.isEnded()) {
+            return;
+        }
+        // A season gives its frames as it ends (once, even if the snapshot was taken before).
+        seasons.grant(world);
+        if (fameRepository.existsById(world.getId())) {
             return;
         }
         FameEntry entry = snapshot(world);
@@ -158,7 +164,7 @@ public class FameService {
                 top(feats, FeatTotals::getDefense, byId, tagOf),
                 top(feats, FeatTotals::getLoot, byId, tagOf),
                 top(feats, FeatTotals::getConquests, byId, tagOf),
-                totals);
+                totals, world.getSeasonNumber());
     }
 
     private static List<FameFeat> top(List<FeatTotals> feats, ToLongFunction<FeatTotals> value,

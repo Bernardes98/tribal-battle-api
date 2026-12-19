@@ -1222,3 +1222,18 @@ A resposta é calculada uma vez na subida do servidor.
 - Dentro de uma transação, o evento só sai depois do commit, para o site nunca buscar um dado que ainda não foi gravado.
 - Sem token ou com token inválido: 401.
 - Atrás de um proxy, o fluxo precisa passar sem buffer (o servidor envia `X-Accel-Buffering: no`; veja o nginx do front).
+
+## 73. Temporadas
+
+Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada em `POST /api/v1/admin/worlds` com `seasonDays` (de 3 a 90); o número segue a sequência do servidor.
+
+- **Fim:** a checagem de domínio (a cada minuto) também fecha a temporada cujo prazo passou. `endedAt` passa a ser o prazo, e a tribo com mais pontos é a vencedora (se uma tribo vencer por domínio antes, vale o domínio). O Hall da Fama registra o mundo com `season`.
+- **Classificação final:** ao fechar, a classificação é gravada (`game_world.season_result`) e não muda mais.
+- **Prêmios** (`account_season_reward`, um por conta, temporada e tipo, dados uma única vez):
+  - `PROFILE` pela posição do jogador: `GOLD` (1º), `SILVER` (2º–3º), `BRONZE` (4º–10º), `WOOD` (os demais com aldeia);
+  - `CREST` para os membros das três melhores tribos: `GOLD`, `SILVER`, `BRONZE`.
+- **Endpoints:**
+  - `GET /api/v1/game/worlds/{worldId}/season`: classificação (ao vivo ou final), top 10 jogadores, tribos, a sua posição e a da sua tribo, e a lista de prêmios. 404 `SEASON_NOT_FOUND` num mundo normal.
+  - `GET /api/v1/account/seasons`: as molduras da conta, as escolhidas e as temporadas abertas.
+  - `PUT /api/v1/account/frames` com `{profileFrameId, crestFrameId}` (null tira a moldura): só molduras da própria conta (404 `FRAME_NOT_FOUND`) e cada uma no seu lugar (400 `FRAME_KIND`).
+- O perfil do jogador (`GET /api/v1/game/players/{id}`) traz `frames` com as molduras que a conta dele escolheu; `WorldResponse` traz `season` e `seasonEndsAt`.

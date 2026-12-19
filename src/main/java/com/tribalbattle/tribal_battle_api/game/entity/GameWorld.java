@@ -98,6 +98,22 @@ public class GameWorld {
     @Column(name = "invite_code", length = 12, unique = true)
     private String inviteCode;
 
+    /** Set on a season world: its number, counted across the server. */
+    @Column(name = "season_number")
+    private Integer seasonNumber;
+
+    /** When a season world closes, whoever is ahead. */
+    @Column(name = "season_ends_at")
+    private Instant seasonEndsAt;
+
+    /** The final classification of an ended season, as JSON ({@code SeasonDtos.FinalStandings}). */
+    @Column(name = "season_result", columnDefinition = "TEXT")
+    private String seasonResult;
+
+    public boolean isSeason() {
+        return seasonNumber != null;
+    }
+
     public boolean isPrivateWorld() {
         return inviteCode != null;
     }

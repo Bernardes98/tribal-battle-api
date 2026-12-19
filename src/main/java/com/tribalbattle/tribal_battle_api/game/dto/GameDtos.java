@@ -71,7 +71,11 @@ public final class GameDtos {
             /** Set when the world has ended by domination. */
             Instant endedAt,
             String winnerTribeTag,
-            WorldRulesResponse rules
+            WorldRulesResponse rules,
+            /** Season number, for a season world; null otherwise. */
+            Integer season,
+            /** When a season world closes. */
+            Instant seasonEndsAt
     ) {
     }
 

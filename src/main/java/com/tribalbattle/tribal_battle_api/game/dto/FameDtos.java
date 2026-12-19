@@ -28,7 +28,9 @@ public final class FameDtos {
     public record FameEntry(UUID worldId, String worldName, Instant startedAt, Instant endedAt, long days,
                             FameWinner winner, List<FamePlayer> players, List<FameTribe> tribes,
                             List<FameFeat> attackers, List<FameFeat> defenders, List<FameFeat> looters,
-                            List<FameFeat> conquerors, FameTotals totals) {
+                            List<FameFeat> conquerors, FameTotals totals,
+                            /** The season number, for a season world; null otherwise (and in older entries). */
+                            Integer season) {
     }
 
     public record HallOfFameResponse(List<FameEntry> worlds) {

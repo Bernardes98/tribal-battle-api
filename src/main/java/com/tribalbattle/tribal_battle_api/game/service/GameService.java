@@ -429,7 +429,9 @@ public class GameService {
                 joined,
                 world.getEndedAt(),
                 world.getWinnerTribeTag(),
-                rulesOf(world, beginnerProtection)
+                rulesOf(world, beginnerProtection),
+                world.getSeasonNumber(),
+                world.getSeasonEndsAt()
         );
     }
 

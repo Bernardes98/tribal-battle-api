@@ -192,6 +192,18 @@ public class AdminService {
         if (protection != null && (protection < 0 || protection > 240)) {
             throw GameException.badRequest("ADMIN_WORLD_PROTECTION", "A proteção de iniciante vai de 0 a 240 horas.");
         }
+        Integer seasonDays = request.seasonDays();
+        if (seasonDays != null && (seasonDays < com.tribalbattle.tribal_battle_api.game.service.SeasonService.MIN_DAYS
+                || seasonDays > com.tribalbattle.tribal_battle_api.game.service.SeasonService.MAX_DAYS)) {
+            throw GameException.badRequest("ADMIN_WORLD_SEASON", "Uma temporada dura de 3 a 90 dias.");
+        }
+        Integer seasonNumber = null;
+        Instant seasonEndsAt = null;
+        if (seasonDays != null) {
+            Integer last = worldRepository.maxSeasonNumber();
+            seasonNumber = last == null ? 1 : last + 1;
+            seasonEndsAt = gameClock.instant().plus(Duration.ofDays(seasonDays));
+        }
         String base = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
         String slug = (base.isEmpty() ? "mundo" : base.length() > 40 ? base.substring(0, 40) : base)
                 + "-" + UUID.randomUUID().toString().substring(0, 6);
@@ -203,6 +215,8 @@ public class AdminService {
                 .eventsEnabled(!Boolean.FALSE.equals(request.events()))
                 .beginnerProtectionHours(protection)
                 .inviteCode(Boolean.TRUE.equals(request.privateWorld()) ? newInviteCode() : null)
+                .seasonNumber(seasonNumber)
+                .seasonEndsAt(seasonEndsAt)
                 .build());
         return toWorld(world);
     }
@@ -414,7 +428,7 @@ public class AdminService {
         return new AdminWorld(world.getId(), world.getName(), world.getSlug(), world.getSpeed(), world.getUnitSpeed(),
                 world.getSize(), playerRepository.countByWorldId(world.getId()), world.getCreatedAt(), world.getEndedAt(),
                 world.getWinnerTribeTag(), com.tribalbattle.tribal_battle_api.game.service.GameService.rulesOf(world, serverProtection),
-                world.getInviteCode());
+                world.getInviteCode(), world.getSeasonNumber(), world.getSeasonEndsAt());
     }
 
     private AdminUser toUser(AppUser user) {

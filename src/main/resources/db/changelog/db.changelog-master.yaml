@@ -139,3 +139,5 @@ databaseChangeLog:
       file: db/changelog/changes/060-web-push.yaml
   - include:
       file: db/changelog/changes/061-client-errors.yaml
+  - include:
+      file: db/changelog/changes/062-seasons.yaml

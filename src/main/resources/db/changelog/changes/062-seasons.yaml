@@ -1,0 +1,47 @@
+databaseChangeLog:
+  - changeSet:
+      id: 062-seasons
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_world
+            columns:
+              - column: { name: season_number, type: INTEGER }
+              - column: { name: season_ends_at, type: TIMESTAMP WITH TIME ZONE }
+        - createTable:
+            tableName: account_season_reward
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_account_season_reward } }
+              - column: { name: user_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: season_number, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: world_name, type: VARCHAR(100), constraints: { nullable: false } }
+              - column: { name: kind, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: tier, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: place, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: player_name, type: VARCHAR(50), constraints: { nullable: false } }
+              - column: { name: tribe_tag, type: VARCHAR(10) }
+              - column: { name: earned_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: account_season_reward
+            constraintName: uq_account_season_reward
+            columnNames: user_id, world_id, kind
+        - createIndex:
+            tableName: account_season_reward
+            indexName: idx_account_season_reward_world
+            columns:
+              - column: { name: world_id }
+        - createTable:
+            tableName: account_cosmetic
+            columns:
+              - column: { name: user_id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_account_cosmetic } }
+              - column: { name: profile_frame_id, type: UUID }
+              - column: { name: crest_frame_id, type: UUID }
+  - changeSet:
+      id: 062-seasons-result
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_world
+            columns:
+              - column: { name: season_result, type: TEXT }

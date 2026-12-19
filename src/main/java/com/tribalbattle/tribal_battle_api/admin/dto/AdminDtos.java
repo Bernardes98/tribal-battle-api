@@ -14,7 +14,8 @@ public final class AdminDtos {
 
     public record AdminWorld(UUID id, String name, String slug, double speed, double unitSpeed, int size, long players,
                              Instant createdAt, Instant endedAt, String winnerTag,
-                             com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WorldRulesResponse rules, String inviteCode) {
+                             com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WorldRulesResponse rules, String inviteCode,
+                             Integer season, Instant seasonEndsAt) {
     }
 
     /**
@@ -25,7 +26,9 @@ public final class AdminDtos {
      */
     public record CreateWorldRequest(String name, Double speed, Double unitSpeed, Integer size,
                                      Boolean hero, Boolean night, Boolean morale, Boolean events,
-                                     Integer beginnerProtectionHours, Boolean privateWorld) {
+                                     Integer beginnerProtectionHours, Boolean privateWorld,
+                                     /** Days a season world lasts (3 to 90); null for a normal world. */
+                                     Integer seasonDays) {
     }
 
     public record AdminUserPlayer(UUID playerId, UUID worldId, String worldName, String name, long points, long villages) {

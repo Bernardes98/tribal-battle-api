@@ -60,6 +60,7 @@ public class TribeService {
     public static final int MAX_MEMBERS = 40;
 
     private final GameAccess access;
+    private final SeasonService seasons;
     private final WordFilter wordFilter;
     private final GamePlayerRepository playerRepository;
     private final GameVillageRepository villageRepository;
@@ -423,7 +424,8 @@ public class TribeService {
                 weeklyAwards.trophies(player.getId()),
                 conquests.history(player.getId()),
                 viewer.getId().equals(player.getId()),
-                blockRepository.existsByPlayerIdAndBlockedId(viewer.getId(), player.getId())
+                blockRepository.existsByPlayerIdAndBlockedId(viewer.getId(), player.getId()),
+                seasons.framesOf(player.getUserId())
         );
     }
 

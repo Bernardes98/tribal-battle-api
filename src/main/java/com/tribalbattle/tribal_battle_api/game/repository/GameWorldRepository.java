@@ -14,4 +14,7 @@ public interface GameWorldRepository extends JpaRepository<GameWorld, UUID> {
     List<GameWorld> findAllByOrderByCreatedAtAsc();
 
     java.util.Optional<GameWorld> findByInviteCode(String inviteCode);
+
+    @org.springframework.data.jpa.repository.Query("select max(w.seasonNumber) from GameWorld w")
+    Integer maxSeasonNumber();
 }
