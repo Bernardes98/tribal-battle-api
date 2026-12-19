@@ -46,6 +46,36 @@ public class AuthService {
     @Value("${app.auth.session-hours:168}")
     private long sessionHours;
 
+    /** Comma-separated e-mails of the game's administrators. */
+    @Value("${app.admin.emails:}")
+    private String adminEmails;
+
+    /** Whether the user runs the game (see {@code app.admin.emails}). */
+    public boolean isAdmin(AppUser user) {
+        if (adminEmails == null || adminEmails.isBlank() || user.getEmail() == null) {
+            return false;
+        }
+        String email = user.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
+        return java.util.Arrays.stream(adminEmails.split(","))
+                .map(value -> value.trim().toLowerCase(java.util.Locale.ROOT))
+                .anyMatch(email::equals);
+    }
+
+    /** Refuses an account that is banned right now. */
+    public void requireNotBanned(AppUser user) {
+        Instant now = Instant.now();
+        if (!user.isBannedAt(now)) {
+            return;
+        }
+        boolean permanent = user.getBannedUntil().isAfter(now.plus(java.time.Duration.ofDays(3650)));
+        String reason = user.getBanReason() == null || user.getBanReason().isBlank() ? "" : " Motivo: " + user.getBanReason();
+        String message = permanent
+                ? "Esta conta foi banida." + reason
+                : "Esta conta está suspensa até " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+                        .withZone(java.time.ZoneId.of("America/Sao_Paulo")).format(user.getBannedUntil()) + " (horário de Brasília)." + reason;
+        throw new AuthException(HttpStatus.FORBIDDEN, "ACCOUNT_BANNED", message);
+    }
+
     /*
      * Compatibility overload retained for existing tests/internal callers.
      */
@@ -132,6 +162,7 @@ public class AuthService {
         )) {
             throw invalidCredentials();
         }
+        requireNotBanned(user);
 
         return createSession(
                 user,
@@ -354,6 +385,10 @@ public class AuthService {
                 .findById(
                         session.getUserId()
                 )
+                .map(user -> {
+                    requireNotBanned(user);
+                    return user;
+                })
                 .orElseThrow(
                         this::sessionRevoked
                 );
@@ -471,7 +506,8 @@ public class AuthService {
                 user.getId(),
                 user.getEmail(),
                 user.getDisplayName(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                isAdmin(user)
         );
     }
 

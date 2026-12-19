@@ -13,6 +13,10 @@ public interface GamePlayerRepository extends JpaRepository<GamePlayer, UUID> {
 
     List<GamePlayer> findAllByUserId(UUID userId);
 
+    List<GamePlayer> findTop50ByNameContainingIgnoreCase(String name);
+
+    List<GamePlayer> findAllByUserIdIn(java.util.Collection<UUID> userIds);
+
     boolean existsByWorldIdAndUserIdIn(UUID worldId, java.util.Collection<UUID> userIds);
 
     long countByWorldId(UUID worldId);

@@ -1055,3 +1055,43 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
   - entre contas ligadas, enviar recursos, aceitar oferta do mercado, apoiar ou atacar → `409 MULTI_ACCOUNT_LINKED`.
 - A resposta nunca diz qual é a outra conta ligada.
 - Teste: `MultiAccountIntegrationTest` (mesmo aparelho, mesma rede, substituto).
+
+## 62. Painel de administração
+
+- Quem administra: as contas cujos e-mails estão em `app.admin.emails` (variável `ADMIN_EMAILS`, separados por vírgula; maiúsculas não importam). `GET /auth/me` devolve `admin: true` para elas.
+- Tudo fica em `/api/v1/admin` (`AdminController`, `AdminService`); para as outras contas → `403 ADMIN_ONLY`.
+- `GET /overview`: contas, contas suspensas, denúncias abertas e os mundos.
+- Contas:
+  - `GET /users?q=`: busca por nome ou e-mail, com os jogadores de cada conta;
+  - `POST /users/{id}/ban {days, reason}`: suspende por `days` dias, ou bane para sempre com `days` 0 ou vazio. Encerra as sessões da conta. Não vale contra si mesmo nem outro administrador (`ADMIN_BAN_ADMIN`);
+  - `DELETE /users/{id}/ban`: levanta a suspensão;
+  - conta suspensa: login e qualquer requisição → `403 ACCOUNT_BANNED`, com a data do fim (horário de Brasília) e o motivo. Colunas `app_user.banned_until` e `ban_reason` (migração `057-admin-moderation`).
+- Mundos:
+  - `POST /worlds {name, speed, unitSpeed, size}` → `201`: abre um mundo novo;
+  - `POST /worlds/{id}/end`: encerra o mundo sem vencedor. Ele entra no hall da fama e o jogo fica só para leitura ("Este mundo foi encerrado pela administração.").
+- `GET /worlds/{id}/links`: grupos de contas ligadas no mundo, com o motivo ("Mesmo aparelho", "Mesma rede"), a partir dos rastros do controle de multi contas.
+- Teste: `AdminModerationIntegrationTest`.
+
+## 63. Denúncias e moderação
+
+- Denunciar: `POST /api/v1/game/worlds/{worldId}/abuse-reports {kind, contentId, reason, details}` → `201`.
+  - `kind`: `MESSAGE` (mensagem), `TRIBE_CHAT` (chat da tribo), `FORUM_POST` (fórum da tribo) ou `PROFILE` (perfil);
+  - `reason`: `OFFENSE`, `SPAM`, `CHEATING` ou `OTHER`; `details` até 500 caracteres;
+  - só denuncia quem pode ver o conteúdo (participante da conversa, membro da tribo, jogador do mesmo mundo). Um substituto não denuncia.
+  - Erros: `ABUSE_SELF`, `ABUSE_DUPLICATE` (já há uma denúncia aberta sua sobre aquilo), `404 ABUSE_CONTENT_NOT_FOUND`.
+- A denúncia guarda uma cópia do texto na hora (tabela `game_abuse_report`), para o administrador ver mesmo que o autor apague.
+- No painel:
+  - `GET /admin/reports?status=OPEN|CLOSED`;
+  - `POST /admin/reports/{id}/resolve {action, removeContent, banDays, note}`: `RESOLVE` ou `DISMISS`; pode trocar o texto por "[removido pela moderação]" e suspender o autor na mesma ação.
+- Filtro de palavras (`WordFilter`, tabela `moderation_word`):
+  - `GET`/`PUT /admin/words` edita a lista;
+  - cada palavra da lista vira asteriscos, como palavra inteira, sem ligar para maiúsculas nem acentos;
+  - vale para mensagens, fórum, chat da tribo, lema e "sobre" do perfil, e descrição da tribo.
+
+## 64. Colocar o jogo online
+
+- Guia passo a passo em português: `DEPLOY.md`.
+- `deploy/compose.yaml` sobe tudo num servidor: PostgreSQL, a API (perfil `prod`), as páginas (imagem do repositório `tribal-battle`, construída de `../../tribal-battle`) e o Caddy, que busca o certificado HTTPS sozinho.
+- Variáveis em `deploy/.env.example`.
+- O IP do jogador chega à API num só valor de `X-Forwarded-For`, definido pelo nginx, que só aceita esse cabeçalho de proxies da rede interna. Assim o limite de cadastros e o controle de multi contas não são enganados por um cabeçalho forjado.
+- Integração contínua: `.github/workflows/ci.yml` roda os testes a cada push na `main` e em pull requests.

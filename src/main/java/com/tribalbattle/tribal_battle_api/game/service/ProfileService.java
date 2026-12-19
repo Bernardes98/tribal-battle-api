@@ -25,6 +25,7 @@ public class ProfileService {
             MAX_MOTTO, MAX_ABOUT);
 
     private final GameAccess access;
+    private final WordFilter wordFilter;
     private final GamePlayerRepository playerRepository;
 
     @Transactional(readOnly = true)
@@ -48,10 +49,10 @@ public class ProfileService {
             player.setCrest(crest.format());
         }
         if (request.motto() != null) {
-            player.setMotto(clean(request.motto(), MAX_MOTTO, "PROFILE_MOTTO", "O lema tem no máximo " + MAX_MOTTO + " caracteres."));
+            player.setMotto(wordFilter.clean(clean(request.motto(), MAX_MOTTO, "PROFILE_MOTTO", "O lema tem no máximo " + MAX_MOTTO + " caracteres.")));
         }
         if (request.about() != null) {
-            player.setAbout(clean(request.about(), MAX_ABOUT, "PROFILE_ABOUT", "O texto tem no máximo " + MAX_ABOUT + " caracteres."));
+            player.setAbout(wordFilter.clean(clean(request.about(), MAX_ABOUT, "PROFILE_ABOUT", "O texto tem no máximo " + MAX_ABOUT + " caracteres.")));
         }
         playerRepository.save(player);
         return response(player);

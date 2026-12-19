@@ -175,8 +175,10 @@ public class GameAccess {
     /** Refuses actions that change the game once the world has ended. */
     public static void requireOpen(GameWorld world) {
         if (world.isEnded()) {
-            throw GameException.conflict("WORLD_ENDED", "Este mundo terminou: a tribo ["
-                    + world.getWinnerTribeTag() + "] " + world.getWinnerTribeName() + " venceu por domínio.");
+            throw GameException.conflict("WORLD_ENDED", world.getWinnerTribeTag() == null
+                    ? "Este mundo foi encerrado pela administração."
+                    : "Este mundo terminou: a tribo [" + world.getWinnerTribeTag() + "] " + world.getWinnerTribeName()
+                            + " venceu por domínio.");
         }
     }
 

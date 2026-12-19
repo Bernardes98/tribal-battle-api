@@ -1,0 +1,8 @@
+# SITE_ADDRESS = your domain (e.g. jogo.exemplo.com.br) for automatic HTTPS,
+# or ":80" to serve plain HTTP (local tests, or behind another proxy).
+{$SITE_ADDRESS} {
+	encode gzip
+	reverse_proxy web:80 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

@@ -37,6 +37,8 @@ app:
       enabled: false
     # Most tests fight between fresh players; BeginnerProtectionIntegrationTest turns it back on.
     beginner-protection: PT0S
+  admin:
+    emails: admin-boss@example.com, Second-Admin@Example.com
   frontend-origin: http://localhost:5173
   frontend-origins: http://localhost:5173
   frontend-base-url: http://localhost:5173

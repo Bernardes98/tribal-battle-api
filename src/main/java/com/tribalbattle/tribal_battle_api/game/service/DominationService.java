@@ -158,7 +158,7 @@ public class DominationService {
         }
         Instant endsAt = world.getDominationSince() == null ? null : world.getDominationSince().plus(holdFor(world));
         Winner winner = null;
-        if (world.isEnded()) {
+        if (world.isEnded() && world.getWinnerTribeId() != null) {
             List<String> members = memberRepository.findAllByTribeId(world.getWinnerTribeId()).stream()
                     .map(GameTribeMember::getPlayerId)
                     .map(id -> playerRepository.findById(id).map(GamePlayer::getName).orElse(null))

@@ -12,6 +12,8 @@ import java.util.UUID;
 
 public interface AppUserTraceRepository extends JpaRepository<AppUserTrace, UUID> {
 
+    List<AppUserTrace> findAllByUserIdIn(java.util.Collection<UUID> userIds);
+
     Optional<AppUserTrace> findByUserIdAndKindAndValueHash(UUID userId, AppUserTrace.Kind kind, String valueHash);
 
     /** Other users seen on the same device, ever. */

@@ -66,6 +66,13 @@ app:
       share: ${DOMINATION_SHARE:0.6}
       hold: ${DOMINATION_HOLD:P7D}
       min-villages: ${DOMINATION_MIN_VILLAGES:50}
+  admin:
+    # Comma-separated e-mails of the accounts that may open the admin panel.
+    emails: ${ADMIN_EMAILS:}
+  multi-account:
+    # Salt of the device and network hashes. Set a long random value in production.
+    salt: ${MULTI_ACCOUNT_SALT:tribal-battle-traces}
+    network-days: ${MULTI_ACCOUNT_NETWORK_DAYS:7}
   http:
     max-request-bytes: ${MAX_REQUEST_BYTES:12582912}
     trust-forwarded-for: ${TRUST_FORWARDED_FOR:false}

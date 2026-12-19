@@ -7,6 +7,7 @@ public record AuthUserResponse(
         UUID id,
         String email,
         String displayName,
-        Instant createdAt
+        Instant createdAt,
+        boolean admin
 ) {
 }

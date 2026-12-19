@@ -60,6 +60,7 @@ public class TribeService {
     public static final int MAX_MEMBERS = 40;
 
     private final GameAccess access;
+    private final WordFilter wordFilter;
     private final GamePlayerRepository playerRepository;
     private final GameVillageRepository villageRepository;
     private final GameTribeRepository tribeRepository;
@@ -113,7 +114,7 @@ public class TribeService {
                 .worldId(worldId)
                 .name(name)
                 .tag(tag)
-                .description(request.description() == null ? "" : request.description().trim())
+                .description(request.description() == null ? "" : wordFilter.clean(request.description().trim()))
                 .build());
         GameTribeMember founder = memberRepository.save(GameTribeMember.builder()
                 .playerId(me.getId())
@@ -134,7 +135,7 @@ public class TribeService {
     @Transactional
     public TribeResponse updateDescription(String authorizationHeader, UUID tribeId, String description) {
         Manager manager = member(authorizationHeader, tribeId, TribePermission.DESCRIPTION);
-        manager.tribe().setDescription(description == null ? "" : description.trim());
+        manager.tribe().setDescription(description == null ? "" : wordFilter.clean(description.trim()));
         return tribe(tribeId, manager.player());
     }
 

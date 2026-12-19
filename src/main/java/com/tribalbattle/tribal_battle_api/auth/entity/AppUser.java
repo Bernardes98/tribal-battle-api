@@ -64,6 +64,17 @@ public class AppUser {
     )
     private Instant updatedAt;
 
+    /** Until when the account may not sign in; null when it is not banned. */
+    @Column(name = "banned_until")
+    private Instant bannedUntil;
+
+    @Column(name = "ban_reason", length = 200)
+    private String banReason;
+
+    public boolean isBannedAt(Instant now) {
+        return bannedUntil != null && bannedUntil.isAfter(now);
+    }
+
     @PrePersist
     public void prePersist() {
         Instant now = Instant.now();

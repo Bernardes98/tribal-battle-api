@@ -45,6 +45,7 @@ public class TribeChatService {
     public static final Duration COOLDOWN = Duration.ofSeconds(1);
 
     private final GameAccess access;
+    private final WordFilter wordFilter;
     private final GameTribeChatRepository chatRepository;
     private final GameTribeMemberRepository memberRepository;
     private final GameTribeRepository tribeRepository;
@@ -159,7 +160,7 @@ public class TribeChatService {
         GameTribeChatMessage saved = chatRepository.save(GameTribeChatMessage.builder()
                 .tribeId(member.getTribeId())
                 .playerId(me.getId())
-                .body(body)
+                .body(wordFilter.clean(body))
                 .createdAt(access.now())
                 .sharedReportId(sharedReportId)
                 .build());

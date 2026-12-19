@@ -1,0 +1,85 @@
+# The whole game on one server: database, API, pages and HTTPS.
+#
+#   cd deploy && cp .env.example .env   # fill in the values
+#   docker compose up -d --build
+#
+# The frontend repository must sit next to this one (../../tribal-battle from here),
+# or set FRONTEND_DIR in .env.
+name: tribal-battle
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tribal_battle
+      POSTGRES_USER: tribal_battle
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tribal_battle -d tribal_battle"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ..
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      APP_VERSION: ${APP_VERSION:-1.0.0}
+      DB_URL: jdbc:postgresql://postgres:5432/tribal_battle
+      DB_USERNAME: tribal_battle
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      FRONTEND_ORIGINS: ${PUBLIC_URL:?Defina PUBLIC_URL no .env}
+      FRONTEND_BASE_URL: ${PUBLIC_URL}
+      # Only nginx talks to the API, so the client address comes from X-Forwarded-For.
+      TRUST_FORWARDED_FOR: "true"
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      MULTI_ACCOUNT_SALT: ${MULTI_ACCOUNT_SALT:?Defina MULTI_ACCOUNT_SALT no .env}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@localhost}
+      SPRINGDOC_ENABLED: ${SPRINGDOC_ENABLED:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  web:
+    build: ${FRONTEND_DIR:-../../tribal-battle}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Public entry: gets and renews the HTTPS certificate for SITE_ADDRESS by itself.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

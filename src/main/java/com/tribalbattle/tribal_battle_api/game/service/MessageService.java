@@ -51,6 +51,7 @@ import java.util.stream.Collectors;
 public class MessageService {
 
     private final GameAccess access;
+    private final WordFilter wordFilter;
     private final GamePlayerRepository playerRepository;
     private final GameReportRepository reportRepository;
     private final GameMessageThreadRepository threadRepository;
@@ -130,7 +131,7 @@ public class MessageService {
         Instant now = access.now();
         GameMessageThread thread = threadRepository.save(GameMessageThread.builder()
                 .worldId(worldId)
-                .subject(request.subject().trim())
+                .subject(wordFilter.clean(request.subject().trim()))
                 .createdAt(now)
                 .lastMessageAt(now)
                 .build());
@@ -139,7 +140,7 @@ public class MessageService {
         messageRepository.save(GameMessage.builder()
                 .threadId(thread.getId())
                 .authorPlayerId(me.getId())
-                .body(request.body().trim())
+                .body(wordFilter.clean(request.body().trim()))
                 .createdAt(now)
                 .build());
         return threadOf(thread, me.getId());
@@ -165,7 +166,7 @@ public class MessageService {
         Instant now = access.now();
         GameMessageThread thread = threadRepository.save(GameMessageThread.builder()
                 .worldId(member.tribe().getWorldId())
-                .subject(subject.trim())
+                .subject(wordFilter.clean(subject.trim()))
                 .createdAt(now)
                 .lastMessageAt(now)
                 .circular(true)
@@ -176,7 +177,7 @@ public class MessageService {
         messageRepository.save(GameMessage.builder()
                 .threadId(thread.getId())
                 .authorPlayerId(me)
-                .body(body.trim())
+                .body(wordFilter.clean(body.trim()))
                 .createdAt(now)
                 .build());
         return threadOf(thread, me);
@@ -209,7 +210,7 @@ public class MessageService {
         messageRepository.save(GameMessage.builder()
                 .threadId(thread.getId())
                 .authorPlayerId(membership.participant().getPlayerId())
-                .body(body.trim())
+                .body(wordFilter.clean(body.trim()))
                 .createdAt(now)
                 .build());
         thread.setLastMessageAt(now);
@@ -264,7 +265,7 @@ public class MessageService {
         Instant now = access.now();
         GameForumTopic topic = topicRepository.save(GameForumTopic.builder()
                 .tribeId(member.tribe().getId())
-                .title(request.title().trim())
+                .title(wordFilter.clean(request.title().trim()))
                 .authorPlayerId(member.player().getId())
                 .createdAt(now)
                 .lastPostAt(now)
@@ -272,7 +273,7 @@ public class MessageService {
         postRepository.save(GameForumPost.builder()
                 .topicId(topic.getId())
                 .authorPlayerId(member.player().getId())
-                .body(request.body().trim())
+                .body(wordFilter.clean(request.body().trim()))
                 .createdAt(now)
                 .build());
         return topicOf(topic, member);
@@ -292,7 +293,7 @@ public class MessageService {
         postRepository.save(GameForumPost.builder()
                 .topicId(topic.getId())
                 .authorPlayerId(member.player().getId())
-                .body(body.trim())
+                .body(wordFilter.clean(body.trim()))
                 .createdAt(now)
                 .build());
         topic.setLastPostAt(now);

@@ -158,6 +158,11 @@ public class AccountLinks {
         return linkedUsers.contains(b.getUserId());
     }
 
+    /** Network traces older than this do not link accounts any more. */
+    public Instant networkSince() {
+        return clock.instant().minus(networkWindow);
+    }
+
     // ------------------------------------------------------------- helpers
 
     private String clientIp(HttpServletRequest request) {

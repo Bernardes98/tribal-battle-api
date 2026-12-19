@@ -1,0 +1,37 @@
+databaseChangeLog:
+  - changeSet:
+      id: 057-admin-moderation
+      author: claude
+      changes:
+        - addColumn:
+            tableName: app_user
+            columns:
+              - column: { name: banned_until, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: ban_reason, type: VARCHAR(200) }
+        - createTable:
+            tableName: game_abuse_report
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_abuse_report } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: reporter_player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: target_player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: kind, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: content_id, type: VARCHAR(40), constraints: { nullable: false } }
+              - column: { name: excerpt, type: VARCHAR(2000), constraints: { nullable: false } }
+              - column: { name: reason, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: details, type: VARCHAR(500) }
+              - column: { name: status, type: VARCHAR(20), constraints: { nullable: false } }
+              - column: { name: resolution, type: VARCHAR(300) }
+              - column: { name: resolved_at, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - createIndex:
+            tableName: game_abuse_report
+            indexName: idx_game_abuse_report_status
+            columns:
+              - column: { name: status }
+              - column: { name: created_at }
+        - createTable:
+            tableName: moderation_word
+            columns:
+              - column: { name: word, type: VARCHAR(40), constraints: { primaryKey: true, primaryKeyName: pk_moderation_word } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
