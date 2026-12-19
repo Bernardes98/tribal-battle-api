@@ -1113,3 +1113,15 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
 - Os e-mails da conta (`AccountMailer`) saem numa thread própria: um servidor de e-mail lento ou fora do ar nunca atrasa nem derruba um login.
 - E-mails e mensagens de erro da conta agora em português. O link de "esqueci minha senha" abre `/redefinir-senha?token=…`.
 - Teste: `AccountSecurityIntegrationTest`.
+
+## 66. Página inicial pública
+
+- `GET /api/v1/public/overview` (sem login, `PublicService`):
+  - `accounts` (contas criadas), `activePlayers` (jogadores nos mundos abertos);
+  - `worlds`: cada mundo com jogadores, tribos, velocidade, início, dias e vencedor; abertos primeiro, o mais cheio no topo;
+  - `featuredWorldId`, `topPlayers` (10) e `topTribes` (5) do mundo aberto mais cheio;
+  - `winners`: os três últimos vencedores do hall da fama.
+- `GET /api/v1/public/worlds/{id}/ranking`: 50 jogadores e 20 tribos de um mundo.
+- As respostas ficam guardadas por 60 segundos, porque qualquer visitante pode pedir.
+- O ranking reaproveita o de `TribeService` (`publicRanking`, sem as marcas de "você"); o hall da fama, `FameService.hall()`.
+- Teste: `PublicPagesIntegrationTest`.

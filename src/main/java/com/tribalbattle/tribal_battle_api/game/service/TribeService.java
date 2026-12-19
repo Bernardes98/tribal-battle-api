@@ -447,6 +447,16 @@ public class TribeService {
     @Transactional(readOnly = true)
     public RankingResponse ranking(String authorizationHeader, UUID worldId, String continentText) {
         GamePlayer me = me(authorizationHeader, worldId);
+        return ranking(worldId, continentText, me.getId());
+    }
+
+    /** The ranking as anyone sees it, without "me" marks; for the public pages. */
+    @Transactional(readOnly = true)
+    public RankingResponse publicRanking(UUID worldId) {
+        return ranking(worldId, null, null);
+    }
+
+    private RankingResponse ranking(UUID worldId, String continentText, UUID meId) {
         Integer continent = null;
         if (continentText != null && !continentText.isBlank()) {
             continent = Continent.parse(continentText);
@@ -500,7 +510,7 @@ public class TribeService {
                     tribe == null ? null : new TribeRef(tribe.getId(), tribe.getName(), tribe.getTag()),
                     score.points(),
                     score.villages(),
-                    player.getId().equals(me.getId()),
+                    player.getId().equals(meId),
                     crestOf(player),
                     Achievement.titleOf(player.getTitle())
             ));
@@ -512,7 +522,7 @@ public class TribeService {
             }
         }
 
-        UUID myTribe = memberRepository.findById(me.getId()).map(GameTribeMember::getTribeId).orElse(null);
+        UUID myTribe = meId == null ? null : memberRepository.findById(meId).map(GameTribeMember::getTribeId).orElse(null);
         List<Map.Entry<UUID, long[]>> ordered = tribeTotals.entrySet().stream()
                 .sorted((a, b) -> Long.compare(b.getValue()[0], a.getValue()[0]))
                 .toList();

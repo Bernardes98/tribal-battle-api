@@ -61,6 +61,12 @@ public class FameService {
     @Transactional
     public HallOfFameResponse hall(String authorizationHeader) {
         access.requireUser(authorizationHeader);
+        return hall();
+    }
+
+    /** Every ended world, newest first; open to anyone. */
+    @Transactional
+    public HallOfFameResponse hall() {
         // Worlds that ended before the hall existed get their snapshot now.
         worldRepository.findAll().stream()
                 .filter(GameWorld::isEnded)
