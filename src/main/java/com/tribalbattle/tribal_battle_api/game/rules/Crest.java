@@ -41,6 +41,16 @@ public record Crest(String shape, int field, String pattern, int accent, String 
                 SYMBOLS.get(1 + (int) Math.floorMod(h >> 11, (long) (SYMBOLS.size() - 1))), field == GOLD || field == SILVER ? BLACK : SILVER);
     }
 
+    /** Tribes start with a banner, so they do not look like a player. */
+    public static Crest defaultForTribe(UUID tribeId) {
+        Crest base = defaultFor(tribeId);
+        return new Crest("BANNER", base.field(), base.pattern(), base.accent(), base.symbol(), base.symbolColor());
+    }
+
+    public static Crest parseTribe(String stored, UUID tribeId) {
+        return stored == null ? defaultForTribe(tribeId) : parse(stored, tribeId);
+    }
+
     /** Reads what {@link #format()} wrote, or the default when missing or broken. */
     public static Crest parse(String stored, UUID playerId) {
         if (stored != null) {

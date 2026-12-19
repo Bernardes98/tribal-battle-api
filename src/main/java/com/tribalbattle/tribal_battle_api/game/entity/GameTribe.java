@@ -63,6 +63,10 @@ public class GameTribe {
     @Column(nullable = false)
     private boolean recruiting = false;
 
+    /** Coat of arms in {@code Crest.format()}; null until the tribe picks one. */
+    @Column(length = 80)
+    private String crest;
+
     /** Whether the suggested cargos were created for this tribe already. */
     @Builder.Default
     @Column(name = "cargos_seeded", nullable = false)

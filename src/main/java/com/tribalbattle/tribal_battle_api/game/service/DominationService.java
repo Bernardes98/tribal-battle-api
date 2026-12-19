@@ -45,6 +45,7 @@ public class DominationService {
     private final double targetShare;
     private final Duration hold;
     private final int minVillages;
+    private final FameService fame;
 
     public DominationService(
             GameWorldRepository worldRepository,
@@ -56,8 +57,10 @@ public class DominationService {
             Clock gameClock,
             @Value("${app.game.domination.share:0.6}") double targetShare,
             @Value("${app.game.domination.hold:P7D}") Duration hold,
-            @Value("${app.game.domination.min-villages:50}") int minVillages
+            @Value("${app.game.domination.min-villages:50}") int minVillages,
+            FameService fame
     ) {
+        this.fame = fame;
         this.worldRepository = worldRepository;
         this.villageRepository = villageRepository;
         this.tribeRepository = tribeRepository;
@@ -140,6 +143,9 @@ public class DominationService {
             world.setWinnerTribeId(top.id());
             world.setWinnerTribeName(top.name());
             world.setWinnerTribeTag(top.tag());
+            worldRepository.save(world);
+            fame.record(world);
+            return standing;
         }
         worldRepository.save(world);
         return standing;

@@ -11,7 +11,8 @@ public final class PoliticalDtos {
     /**
      * @param relation seen from your tribe: MINE, ALLY, NAP, ENEMY or null
      */
-    public record TribeArea(UUID id, String tag, String name, long villages, long points, String relation) {
+    public record TribeArea(UUID id, String tag, String name, long villages, long points, String relation,
+                            ProfileDtos.CrestDto crest) {
     }
 
     /** A player village: {@code tribe} is its index in {@code tribes}, or -1 for a player without tribe. */

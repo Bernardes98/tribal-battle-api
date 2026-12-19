@@ -78,7 +78,8 @@ public class PoliticalService {
             String relation = id.equals(myTribe) ? "MINE"
                     : relations.containsKey(id) ? relations.get(id).name() : null;
             index.put(id, areas.size());
-            areas.add(new TribeArea(id, tribe.getTag(), tribe.getName(), t[0], t[1], relation));
+            areas.add(new TribeArea(id, tribe.getTag(), tribe.getName(), t[0], t[1], relation,
+                    com.tribalbattle.tribal_battle_api.game.service.TribeService.tribeCrest(tribe)));
         }
         List<PoliticalVillage> points = villages.stream()
                 .map(v -> {

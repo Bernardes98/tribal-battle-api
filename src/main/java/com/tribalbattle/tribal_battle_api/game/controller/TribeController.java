@@ -97,6 +97,16 @@ public class TribeController {
         return service.updateDescription(authorization, tribeId, request.description());
     }
 
+    @PutMapping("/tribes/{tribeId}/crest")
+    @Operation(summary = "Change the tribe's coat of arms (description permission)")
+    public TribeResponse crest(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID tribeId,
+            @RequestBody com.tribalbattle.tribal_battle_api.game.dto.ProfileDtos.CrestRequest request
+    ) {
+        return service.updateCrest(authorization, tribeId, request);
+    }
+
     @DeleteMapping("/tribes/{tribeId}")
     @Operation(summary = "Disband tribe (founder)")
     public ResponseEntity<Void> disband(

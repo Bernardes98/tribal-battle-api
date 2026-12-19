@@ -117,6 +117,36 @@ class WorldEndIntegrationTest {
                 .content("{\"playerName\":\"latecomer\"}"), late)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("WORLD_ENDED"));
+
+        // The hall of fame keeps the world as it was when it ended.
+        JsonNode hall = json(perform(get("/api/v1/game/hall-of-fame"), late).andExpect(status().isOk()));
+        JsonNode entry = null;
+        for (JsonNode w : hall.get("worlds")) {
+            if (w.get("worldId").asText().equals(worldId)) {
+                entry = w;
+            }
+        }
+        assertThat(entry).isNotNull();
+        assertThat(entry.get("worldName").asText()).isEqualTo("Mundo do Fim");
+        assertThat(entry.get("winner").get("tag").asText()).isEqualTo("LOBO");
+        assertThat(entry.get("winner").get("members").toString()).contains("conqueror");
+        assertThat(entry.get("winner").get("crest").get("shape").asText()).isEqualTo("BANNER");
+        assertThat(entry.get("players").get(0).get("name").asText()).isEqualTo("conqueror");
+        assertThat(entry.get("players").get(0).get("villages").asLong()).isEqualTo(3);
+        assertThat(entry.get("tribes").get(0).get("tag").asText()).isEqualTo("LOBO");
+        assertThat(entry.get("totals").get("players").asLong()).isEqualTo(2);
+        assertThat(entry.get("totals").get("villages").asLong()).isEqualTo(4);
+        assertThat(entry.get("endedAt").asText()).isEqualTo(endsAt.toString());
+
+        // Later changes do not touch the snapshot.
+        addVillages(world, rival, 3);
+        JsonNode again = json(perform(get("/api/v1/game/hall-of-fame"), late));
+        for (JsonNode w : again.get("worlds")) {
+            if (w.get("worldId").asText().equals(worldId)) {
+                assertThat(w.get("totals").get("villages").asLong()).isEqualTo(4);
+            }
+        }
+        mockMvc.perform(get("/api/v1/game/hall-of-fame")).andExpect(status().isUnauthorized());
     }
 
     // ------------------------------------------------------------- helpers

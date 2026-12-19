@@ -68,7 +68,8 @@ public final class TribeDtos {
             /** Leaders only: applications waiting for an answer. */
             long pendingApplications,
             /** What the viewer may do in this tribe (TribePermission names); empty for outsiders. */
-            List<String> permissions
+            List<String> permissions,
+            ProfileDtos.CrestDto crest
     ) {
     }
 
@@ -79,7 +80,8 @@ public final class TribeDtos {
                                      ProfileDtos.CrestDto crest, String title) {
     }
 
-    public record TribeRankResponse(int rank, UUID tribeId, String name, String tag, long points, long members, long villages, boolean mine) {
+    public record TribeRankResponse(int rank, UUID tribeId, String name, String tag, long points, long members, long villages, boolean mine,
+                                    ProfileDtos.CrestDto crest) {
     }
 
     /**

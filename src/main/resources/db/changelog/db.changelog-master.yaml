@@ -121,3 +121,7 @@ databaseChangeLog:
       file: db/changelog/changes/051-support-requests.yaml
   - include:
       file: db/changelog/changes/052-tribe-cargos.yaml
+  - include:
+      file: db/changelog/changes/053-tribe-crest.yaml
+  - include:
+      file: db/changelog/changes/054-world-fame.yaml

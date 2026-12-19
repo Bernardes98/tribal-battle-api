@@ -2,7 +2,7 @@ package com.tribalbattle.tribal_battle_api.game.rules;
 
 /** What a tribe cargo lets a member do. The founder and the leaders can do all of it. */
 public enum TribePermission {
-    DESCRIPTION("Editar a descrição", "editar a descrição da tribo"),
+    DESCRIPTION("Editar a descrição e o brasão", "editar a descrição e o brasão da tribo"),
     RECRUIT("Convites e candidaturas", "convidar jogadores e responder candidaturas"),
     DIPLOMACY("Diplomacia", "mudar a diplomacia"),
     FORUM("Moderar o fórum", "apagar tópicos do fórum"),

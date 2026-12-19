@@ -1002,3 +1002,23 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
   - `continents`: os 6 continentes com mais aldeias de jogadores, com jogadores e pontos.
 - Tudo é calculado na hora, a partir das aldeias, das conquistas e do registro diário de pontos. Não há tabela nova.
 - Teste: `WorldStatsIntegrationTest`.
+
+## 58. Brasão da tribo
+
+- A tribo tem brasão, como os jogadores (`game_tribe.crest`, migração `053-tribe-crest`). Enquanto ninguém escolhe um, a tribo recebe um brasão em forma de estandarte calculado a partir do id dela.
+- `PUT /api/v1/game/tribes/{tribeId}/crest` com `{ shape, field, pattern, accent, symbol, symbolColor }`, os mesmos valores do brasão do jogador. Pode quem tem a permissão `DESCRIPTION`, que agora se chama "Editar a descrição e o brasão" (fundador, líderes e cargos com ela). Brasão inválido: `400 TRIBE_CREST`.
+- O chat da tribo avisa quando o brasão muda.
+- O brasão (`crest`) vem em `TribeResponse`, nas tribos do ranking (`TribeRankResponse`) e nas tribos do mapa político (`TribeArea`).
+- Teste: `TribeCrestIntegrationTest`.
+
+## 59. Hall da fama
+
+- Quando um mundo termina (a corrida de domínio em `DominationService`), `FameService` guarda uma foto dele em `game_world_fame` (migração `054-world-fame`), como JSON:
+  - nome do mundo, início, fim e duração em dias;
+  - a tribo vencedora, com brasão e membros;
+  - os 5 maiores jogadores e as 5 maiores tribos, com pontos, aldeias e brasões;
+  - os 5 maiores atacantes, defensores, saqueadores e conquistadores do mundo inteiro (somando os feitos de guerra de todas as semanas);
+  - totais: jogadores, tribos, aldeias e conquistas.
+- A foto não muda depois, mesmo que o mundo continue sendo consultado. Mundos que terminaram antes desta versão ganham a foto na primeira visita ao hall.
+- `GET /api/v1/game/hall-of-fame` (qualquer usuário logado) devolve todos os mundos encerrados, do mais recente para o mais antigo.
+- Teste: `WorldEndIntegrationTest` (o fim do mundo agora também confere o hall da fama).

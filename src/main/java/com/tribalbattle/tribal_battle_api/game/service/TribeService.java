@@ -518,7 +518,7 @@ public class TribeService {
             GameTribe tribe = tribes.get(ordered.get(i).getKey());
             long[] totals = ordered.get(i).getValue();
             tribeRanks.add(new TribeRankResponse(i + 1, tribe.getId(), tribe.getName(), tribe.getTag(),
-                    totals[0], totals[2], totals[1], tribe.getId().equals(myTribe)));
+                    totals[0], totals[2], totals[1], tribe.getId().equals(myTribe), tribeCrest(tribe)));
         }
         return new RankingResponse(playerRanks, tribeRanks, continent == null ? null : Continent.label(continent), continents);
     }
@@ -591,6 +591,26 @@ public class TribeService {
         return memberRepository.findById(playerId)
                 .filter(m -> m.getTribeId().equals(tribeId))
                 .orElseThrow(() -> GameException.notFound("TRIBE_MEMBER_NOT_FOUND", "Membro não encontrado."));
+    }
+
+    public static ProfileDtos.CrestDto tribeCrest(GameTribe tribe) {
+        return ProfileDtos.CrestDto.of(Crest.parseTribe(tribe.getCrest(), tribe.getId()));
+    }
+
+    @Transactional
+    public TribeResponse updateCrest(String authorizationHeader, UUID tribeId, ProfileDtos.CrestRequest request) {
+        Manager manager = member(authorizationHeader, tribeId, TribePermission.DESCRIPTION);
+        Crest crest = request == null ? null
+                : Crest.of(request.shape(), request.field(), request.pattern(), request.accent(), request.symbol(), request.symbolColor());
+        if (crest == null) {
+            throw GameException.badRequest("TRIBE_CREST", "Brasão inválido.");
+        }
+        String formatted = crest.format();
+        if (!formatted.equals(manager.tribe().getCrest())) {
+            manager.tribe().setCrest(formatted);
+            tribeChat.system(tribeId, manager.player().getName() + " mudou o brasão da tribo.");
+        }
+        return tribe(tribeId, manager.player());
     }
 
     static ProfileDtos.CrestDto crestOf(GamePlayer player) {
@@ -697,7 +717,8 @@ public class TribeService {
                 tribe.getRecruitText(),
                 canRecruit ? applicationRepository.countByTribeIdAndStatus(tribeId,
                         com.tribalbattle.tribal_battle_api.game.entity.GameTribeApplication.Status.PENDING) : 0,
-                granted.stream().map(Enum::name).toList()
+                granted.stream().map(Enum::name).toList(),
+                tribeCrest(tribe)
         );
     }
 

@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 053-tribe-crest
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_tribe
+            columns:
+              - column: { name: crest, type: VARCHAR(80) }
