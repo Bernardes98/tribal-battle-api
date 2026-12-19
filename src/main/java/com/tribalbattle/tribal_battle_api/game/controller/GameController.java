@@ -48,11 +48,18 @@ public class GameController {
 
     private final GameService service;
     private final WarService war;
+    private final com.tribalbattle.tribal_battle_api.game.service.EncyclopediaService encyclopedia;
 
     @GetMapping("/config")
     @Operation(summary = "Static building and unit definitions")
     public GameConfigResponse config() {
         return service.config();
+    }
+
+    @GetMapping("/encyclopedia")
+    @Operation(summary = "Reference tables: every building and research level, units and combat rules")
+    public com.tribalbattle.tribal_battle_api.game.service.EncyclopediaService.EncyclopediaResponse encyclopedia() {
+        return encyclopedia.encyclopedia();
     }
 
     @GetMapping("/worlds")

@@ -1191,3 +1191,14 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
 
 - O site traduz as telas para inglês e espanhol no navegador (veja "Inglês e espanhol" no README do front). Nomes de edifícios, tropas, pesquisas, missões, conquistas e eventos que a API envia em português são traduzidos pelo dicionário do site, então a API não mudou.
 - Continuam em português: os e-mails (confirmação, senha nova, aparelho novo), as notificações push e as mensagens de erro da API.
+
+## 71. Enciclopédia
+
+`GET /api/v1/game/encyclopedia` (público, sem token) devolve as regras do jogo como tabelas de consulta, montadas a partir das mesmas classes que o jogo usa:
+
+- `buildings`: cada edifício com requisitos e, para cada nível, custo, tempo (velocidade 1, Salão no nível 1), população, pontos e efeitos.
+- `units`: atributos, custo, população, velocidade, tempo base, edifício/nível exigido e a pesquisa que libera a tropa.
+- `research`: categoria, pré-requisito, descrição e custo/tempo/nível de edifício por nível.
+- `combat`: sorte máxima, defesa básica da aldeia, bônus da Paliçada, noite, moral mínima, feridos e as regras de lealdade e Emissário.
+
+A resposta é calculada uma vez na subida do servidor.

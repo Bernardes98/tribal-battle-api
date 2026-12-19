@@ -186,6 +186,21 @@ class GameIntegrationTest {
                 .andExpect(jsonPath("$.units.length()").value(11));
     }
 
+    @Test
+    void encyclopediaHasEveryLevelUnitAndRule() throws Exception {
+        mockMvc.perform(get("/api/v1/game/encyclopedia"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.buildings.length()").value(17))
+                .andExpect(jsonPath("$.buildings[0].type").value("HALL"))
+                .andExpect(jsonPath("$.buildings[0].levels.length()").value(20))
+                .andExpect(jsonPath("$.buildings[0].levels[0].cost.wood").isNumber())
+                .andExpect(jsonPath("$.units.length()").value(11))
+                .andExpect(jsonPath("$.units[?(@.type=='SWORDSMAN')].research").value("UNIT_SWORDSMAN"))
+                .andExpect(jsonPath("$.research.length()").value(org.hamcrest.Matchers.greaterThan(5)))
+                .andExpect(jsonPath("$.combat.maxLuck").value(0.15))
+                .andExpect(jsonPath("$.combat.nightDefense").value(2.0));
+    }
+
     private String register(String prefix) throws Exception {
         String body = """
                 {"displayName":"%s","email":"%s@example.com","password":"password123"}

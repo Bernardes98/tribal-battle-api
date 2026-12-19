@@ -17,9 +17,9 @@ public final class CombatResolver {
 
     public static final double MAX_LUCK = 0.15;
     private static final double LOSS_EXPONENT = 1.5;
-    private static final double BASE_VILLAGE_DEFENSE = 10;
-    private static final double WALL_FLAT_DEFENSE = 20;
-    private static final double WALL_BONUS_PER_LEVEL = 0.04;
+    public static final double BASE_VILLAGE_DEFENSE = 10;
+    public static final double WALL_FLAT_DEFENSE = 20;
+    public static final double WALL_BONUS_PER_LEVEL = 0.04;
 
     private CombatResolver() {
     }
