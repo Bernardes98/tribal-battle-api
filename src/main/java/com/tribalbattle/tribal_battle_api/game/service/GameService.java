@@ -69,6 +69,7 @@ public class GameService {
     private final Clock gameClock;
     private final TribeBonusSync bonusSync;
     private final MissionTracker missionTracker;
+    private final com.tribalbattle.tribal_battle_api.push.QueueWatcher queueWatcher;
 
     /** Beginner protection at speed 1; divided by the world speed. Zero turns it off. */
     @org.springframework.beans.factory.annotation.Value("${app.game.beginner-protection:P3D}")
@@ -251,6 +252,7 @@ public class GameService {
     public VillageResponse cancelBuild(String authorizationHeader, UUID villageId, UUID orderId) {
         Context context = load(authorizationHeader, villageId);
         VillageEngine.cancelBuild(context.village(), orderId, context.now());
+        queueWatcher.forgetVillage(villageId);
         return save(context);
     }
 
@@ -297,6 +299,7 @@ public class GameService {
     public VillageResponse cancelRecruit(String authorizationHeader, UUID villageId, UUID orderId) {
         Context context = load(authorizationHeader, villageId);
         VillageEngine.cancelRecruit(context.village(), orderId, context.now());
+        queueWatcher.forgetVillage(villageId);
         return save(context);
     }
 

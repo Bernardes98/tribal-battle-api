@@ -1144,3 +1144,23 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
   - `POST /api/v1/admin/worlds/{id}/invite` troca o link (o antigo para de funcionar; `409 WORLD_PUBLIC` num mundo aberto).
 - `WorldResponse` e `AdminWorld` trazem `rules` (`hero`, `night`, `morale`, `events`, `beginnerProtectionHours`, `privateWorld`).
 - Teste: `WorldRulesIntegrationTest`.
+
+## 68. Notificações no celular (Web Push)
+
+- Pacote `push`. Sem biblioteca externa: `WebPushCrypto` faz com o próprio Java a criptografia das mensagens (RFC 8291, `aes128gcm`) e a assinatura VAPID (RFC 8292, ES256). O teste `WebPushCryptoTest` confere o resultado byte a byte com o exemplo da RFC.
+- Endpoints (`/api/v1/push`):
+  - `GET /config` (sem login): a chave pública VAPID com que o navegador se inscreve;
+  - `POST /subscriptions` com o JSON da inscrição do navegador (`endpoint`, `keys.p256dh`, `keys.auth`); `POST /subscriptions/remove {endpoint}`;
+  - `GET /`: preferências e aparelhos; `PUT /preferences {attacks, builds, recruits, messages, support}`;
+  - `POST /test`: manda uma notificação de teste e diz quantos aparelhos receberam.
+- Tabelas `app_push_subscription` (até 10 aparelhos por conta) e `app_push_settings` (migração `060-web-push`).
+- O servidor só envia para os serviços de notificação dos navegadores (Google, Mozilla, Microsoft, Apple; `PUSH_ALLOWED_HOSTS`), nunca para um endereço inventado (`400 PUSH_BAD_ENDPOINT`).
+- Quando o serviço responde 404 ou 410 (permissão retirada, app desinstalado), o aparelho é esquecido.
+- O que gera notificação:
+  - **ataque chegando**: quem ataca, a aldeia e a hora de chegada (horário de Brasília), com urgência alta;
+  - **mensagem**: nova conversa, resposta ou circular da tribo (menos para quem bloqueou o autor);
+  - **pedido de apoio**: para os outros membros da tribo;
+  - **construção pronta** e **recrutamento pronto**: `QueueWatcher` olha a cada 30 segundos os pedidos que terminam no próximo minuto e meio, e manda no segundo certo. Pedido cancelado não gera aviso.
+- As mensagens saem numa thread própria, depois que a ação foi gravada: um serviço lento nunca atrasa um clique.
+- Configuração: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Sem as chaves, o servidor gera umas temporárias e mostra no log.
+- Testes: `WebPushCryptoTest`, e `PushIntegrationTest`, com um serviço de notificação falso que decifra o que recebe.

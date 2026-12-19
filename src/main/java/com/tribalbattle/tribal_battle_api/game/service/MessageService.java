@@ -63,6 +63,7 @@ public class MessageService {
     private final GameForumPostRepository postRepository;
     private final com.tribalbattle.tribal_battle_api.game.repository.GamePlayerBlockRepository blockRepository;
     private final TribePermissions permissions;
+    private final com.tribalbattle.tribal_battle_api.push.PushService push;
 
     // ------------------------------------------------------------ messages
 
@@ -143,6 +144,7 @@ public class MessageService {
                 .body(wordFilter.clean(request.body().trim()))
                 .createdAt(now)
                 .build());
+        notifyPlayers(recipients.keySet(), me.getName(), thread.getSubject(), worldId);
         return threadOf(thread, me.getId());
     }
 
@@ -180,6 +182,7 @@ public class MessageService {
                 .body(wordFilter.clean(body.trim()))
                 .createdAt(now)
                 .build());
+        notifyPlayers(recipients, member.player().getName() + " (circular da tribo)", thread.getSubject(), member.tribe().getWorldId());
         return threadOf(thread, me);
     }
 
@@ -230,7 +233,16 @@ public class MessageService {
             }
             participantRepository.save(participant);
         }
+        notifyPlayers(everyone.stream().map(GameMessageParticipant::getPlayerId)
+                        .filter(id -> !id.equals(author) && !blockers.contains(id)).toList(),
+                playerRepository.findById(author).map(GamePlayer::getName).orElse("Alguém"), thread.getSubject(), thread.getWorldId());
         return threadOf(thread, author);
+    }
+
+    private void notifyPlayers(java.util.Collection<UUID> playerIds, String from, String subject, UUID worldId) {
+        List<UUID> users = playerRepository.findAllById(playerIds).stream().map(GamePlayer::getUserId).distinct().toList();
+        push.notifyAll(users, com.tribalbattle.tribal_battle_api.push.PushKind.MESSAGE,
+                "Mensagem de " + from, subject, "/mundo/" + worldId + "?ir=mensagens");
     }
 
     @Transactional

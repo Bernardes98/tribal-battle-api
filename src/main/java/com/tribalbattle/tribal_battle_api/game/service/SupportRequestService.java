@@ -62,6 +62,7 @@ public class SupportRequestService {
     private final TribeService tribeService;
     private final TribeChatLog tribeChat;
     private final TribePermissions permissions;
+    private final com.tribalbattle.tribal_battle_api.push.PushService push;
 
     @Transactional
     public SupportRequestsResponse list(String authorizationHeader, UUID worldId) {
@@ -105,6 +106,15 @@ public class SupportRequestService {
                 + " (" + village.getX() + "|" + village.getY() + ")"
                 + (attacks > 0 ? ", com " + attacks + (attacks == 1 ? " ataque chegando" : " ataques chegando") : "")
                 + (clean.isEmpty() ? "." : ": " + clean));
+        List<UUID> others = memberRepository.findAllByTribeId(member.getTribeId()).stream()
+                .map(GameTribeMember::getPlayerId).filter(id -> !id.equals(me.getId())).toList();
+        push.notifyAll(playerRepository.findAllById(others).stream().map(GamePlayer::getUserId).distinct().toList(),
+                com.tribalbattle.tribal_battle_api.push.PushKind.SUPPORT,
+                me.getName() + " pede apoio",
+                village.getName() + " (" + village.getX() + "|" + village.getY() + ")"
+                        + (attacks > 0 ? ", " + attacks + (attacks == 1 ? " ataque chegando" : " ataques chegando") : "")
+                        + (clean.isEmpty() ? "" : ": " + clean),
+                "/mundo/" + village.getWorldId() + "?ir=tribo");
         return listFor(me);
     }
 

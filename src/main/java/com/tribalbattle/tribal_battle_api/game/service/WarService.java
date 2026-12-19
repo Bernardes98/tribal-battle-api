@@ -76,6 +76,7 @@ public class WarService {
     private final ObjectMapper objectMapper;
     private final TribeService tribeService;
     private final GameTribeMemberRepository memberRepository;
+    private final com.tribalbattle.tribal_battle_api.push.PushService push;
 
     // ----------------------------------------------------------------- map
 
@@ -247,6 +248,15 @@ public class WarService {
                 .units(units)
                 .build());
 
+        if (type == CommandType.ATTACK && target.getPlayerId() != null) {
+            playerRepository.findById(target.getPlayerId()).ifPresent(defender -> push.notify(defender.getUserId(),
+                    com.tribalbattle.tribal_battle_api.push.PushKind.ATTACK,
+                    "Ataque chegando!",
+                    context.player().getName() + " ataca " + target.getName() + " (" + target.getX() + "|" + target.getY() + "). Chega às "
+                            + java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss").withZone(NightAndMorale.ZONE).format(command.getArrivesAt())
+                            + " (horário de Brasília).",
+                    "/aldeia/" + target.getId() + "/praca"));
+        }
         Map<UUID, GameVillage> villages = Map.of(origin.getId(), origin, target.getId(), target);
         if (type == CommandType.ATTACK && target.getPlayerId() != null && context.player().isProtectedAt(context.now())) {
             // Attacking another player gives up the beginner protection for good.

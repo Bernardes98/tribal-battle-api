@@ -28,6 +28,7 @@ public class CommandScheduler {
     private final BuildTemplateRunner buildTemplates;
     private final TradeRouteRunner tradeRoutes;
     private final WeeklyAwardService weeklyAwards;
+    private final com.tribalbattle.tribal_battle_api.push.QueueWatcher queueWatcher;
 
     @Scheduled(fixedDelayString = "${app.game.scheduler.delay-ms:1000}")
     public void tick() {
@@ -35,6 +36,16 @@ public class CommandScheduler {
             processor.processDue(gameClock.instant());
         } catch (RuntimeException exception) {
             log.warn("Command processing failed; will retry on next tick", exception);
+        }
+    }
+
+    /** Plans the "construction ready" and "recruitment ready" notifications. */
+    @Scheduled(fixedDelayString = "${app.game.scheduler.queue-push-delay-ms:30000}", initialDelayString = "${app.game.scheduler.queue-push-initial-delay-ms:5000}")
+    public void queuePush() {
+        try {
+            queueWatcher.scan(gameClock.instant(), com.tribalbattle.tribal_battle_api.push.QueueWatcher.LOOKAHEAD);
+        } catch (RuntimeException exception) {
+            log.debug("Queue notifications skipped", exception);
         }
     }
 

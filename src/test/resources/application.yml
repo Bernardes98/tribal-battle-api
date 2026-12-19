@@ -32,6 +32,9 @@ spring:
             required: false
 
 app:
+  push:
+    allowed-hosts: localhost,fcm.googleapis.com
+    allow-http: true
   game:
     scheduler:
       enabled: false

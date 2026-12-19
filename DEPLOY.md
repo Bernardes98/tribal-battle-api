@@ -54,6 +54,8 @@ Abra o `.env` (por exemplo com `nano .env`) e preencha:
 | `ADMIN_EMAILS` | o seu e-mail; é a conta que abre o painel de administração |
 | `SMTP_*`, `MAIL_FROM` | um serviço de e-mail (Brevo, Amazon SES, Mailgun, o do seu domínio…), para confirmar contas, "esqueci minha senha" e avisos de acesso novo. Pode ficar para depois: o resto do jogo funciona sem |
 | `REQUIRE_EMAIL_VERIFICATION` | `true` depois que o e-mail estiver funcionando: a conta só entra num mundo após confirmar o e-mail, o que dificulta contas falsas em massa |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | as chaves das notificações no celular. Gere uma vez com `npx web-push generate-vapid-keys` (precisa do Node) e **não mude depois**. Sem elas o servidor inventa chaves a cada reinício e os aparelhos param de receber até ligarem as notificações de novo. Se não tiver Node, suba sem elas: o log da API (`docker compose logs api`) mostra um par pronto para copiar |
+| `VAPID_SUBJECT` | `mailto:` com o seu e-mail; os serviços de notificação do Google, Apple e Mozilla usam para falar com você se algo der errado |
 
 ## 4. Subir
 

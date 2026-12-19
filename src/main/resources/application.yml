@@ -53,6 +53,14 @@ app:
     password-reset-minutes: ${PASSWORD_RESET_MINUTES:30}
     # Accounts must confirm the e-mail before joining a world (needs working SMTP).
     require-email-verification: ${REQUIRE_EMAIL_VERIFICATION:false}
+  # Phone and browser notifications. Generate the keys once (npx web-push generate-vapid-keys) and keep them:
+  # new keys make every device subscribe again.
+  push:
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:mailto:admin@tribalbattle.local}
+    allowed-hosts: ${PUSH_ALLOWED_HOSTS:fcm.googleapis.com,android.googleapis.com,updates.push.services.mozilla.com,push.services.mozilla.com,notify.windows.com,push.apple.com}
+    allow-http: ${PUSH_ALLOW_HTTP:false}
   cloud:
     version-retention: ${CLOUD_VERSION_RETENTION:10}
   mail:

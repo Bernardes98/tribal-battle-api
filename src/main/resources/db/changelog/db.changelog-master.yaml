@@ -135,3 +135,5 @@ databaseChangeLog:
       file: db/changelog/changes/058-account-security.yaml
   - include:
       file: db/changelog/changes/059-world-rules.yaml
+  - include:
+      file: db/changelog/changes/060-web-push.yaml
