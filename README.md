@@ -1022,3 +1022,19 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
 - A foto não muda depois, mesmo que o mundo continue sendo consultado. Mundos que terminaram antes desta versão ganham a foto na primeira visita ao hall.
 - `GET /api/v1/game/hall-of-fame` (qualquer usuário logado) devolve todos os mundos encerrados, do mais recente para o mais antigo.
 - Teste: `WorldEndIntegrationTest` (o fim do mundo agora também confere o hall da fama).
+
+## 60. Substituto de conta
+
+- Cada jogador pode escolher **um substituto**: um jogador de confiança do mesmo mundo, que joga a conta enquanto o dono está fora. Um mesmo jogador substitui no máximo **2 contas** (`SitterService.MAX_ACCOUNTS`). Tabelas `game_sitter` e `game_sit_log` (migração `055-sitter`).
+- Endpoints em `/api/v1/game/worlds/{worldId}`:
+  - `GET /sitter`: meu substituto, as contas que eu substituo e as últimas 50 ações do meu substituto;
+  - `PUT /sitter {name}`: escolher o substituto. Erros: `SITTER_SELF`, `SITTER_EXISTS` (já existe um; remova antes), `SITTER_LIMIT` (ele já substitui 2 contas), `PLAYER_NOT_FOUND`;
+  - `DELETE /sitter`: o dono retoma a conta;
+  - `DELETE /sitting/{ownerPlayerId}`: o substituto devolve a conta.
+- Para jogar a conta do dono, o cliente manda o cabeçalho `X-Sit-As: <playerId do dono>`. Com ele:
+  - `GameAccess.requirePlayer` devolve o jogador do dono, e por isso todas as telas (aldeias, mapa, relatórios, mensagens, tribo…) funcionam como se fosse o dono;
+  - `ownVillage` e os relatórios aceitam o substituto ativo.
+- Se a substituição acabou, a resposta é `403 SITTING_ENDED`, e o cliente volta para a conta do próprio jogador.
+- Decisões da conta ficam só com o dono (`GameAccess.requireNotSitting` → `403 SITTER_FORBIDDEN`): mudar o perfil, marcar ou encerrar férias, sair da tribo, dissolver a tribo. A gestão de substitutos sempre usa a conta do próprio jogador, mesmo com o cabeçalho.
+- Cada alteração bem-sucedida feita como substituto fica registrada para o dono em uma frase curta, como "Enviou tropas" ou "Renomeou uma aldeia". Quem grava é `SittingLogInterceptor`, com o texto vindo de `SitActions`. Prévias e simulações não são registradas.
+- Teste: `SitterIntegrationTest`.

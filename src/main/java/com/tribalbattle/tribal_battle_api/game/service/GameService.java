@@ -188,9 +188,7 @@ public class GameService {
     public PlayerResponse me(String authorizationHeader, UUID worldId) {
         AppUser user = requireUser(authorizationHeader);
         requireWorld(worldId);
-        GamePlayer player = playerRepository.findByWorldIdAndUserId(worldId, user.getId())
-                .orElseThrow(() -> GameException.notFound("WORLD_NOT_JOINED", "Você ainda não entrou neste mundo."));
-        return toPlayer(player);
+        return toPlayer(access.requirePlayer(user, worldId));
     }
 
     // ---------------------------------------------------------- villages

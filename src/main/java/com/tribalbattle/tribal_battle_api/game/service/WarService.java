@@ -565,7 +565,7 @@ public class WarService {
         GameReport report = reportRepository.findById(reportId)
                 .orElseThrow(() -> GameException.notFound("REPORT_NOT_FOUND", "Relatório não encontrado."));
         GamePlayer player = playerRepository.findById(report.getPlayerId()).orElseThrow();
-        if (!player.getUserId().equals(user.getId())) {
+        if (!access.actsFor(user, player)) {
             throw GameException.notFound("REPORT_NOT_FOUND", "Relatório não encontrado.");
         }
         return report;

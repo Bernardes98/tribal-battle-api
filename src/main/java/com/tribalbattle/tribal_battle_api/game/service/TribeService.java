@@ -141,6 +141,7 @@ public class TribeService {
     @Transactional
     public void disband(String authorizationHeader, UUID tribeId) {
         Manager manager = manager(authorizationHeader, tribeId);
+        access.requireNotSitting();
         if (manager.member().getRole() != Role.FOUNDER) {
             throw GameException.conflict("TRIBE_FOUNDER_ONLY", "Só o fundador pode dissolver a tribo.");
         }
@@ -151,6 +152,7 @@ public class TribeService {
     public void leave(String authorizationHeader, UUID tribeId) {
         GameTribe tribe = requireTribe(tribeId);
         GamePlayer me = me(authorizationHeader, tribe.getWorldId());
+        access.requireNotSitting();
         GameTribeMember member = memberRepository.findById(me.getId())
                 .filter(candidate -> candidate.getTribeId().equals(tribeId))
                 .orElseThrow(() -> GameException.notFound("TRIBE_NOT_MEMBER", "Você não é membro desta tribo."));

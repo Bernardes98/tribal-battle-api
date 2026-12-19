@@ -36,7 +36,9 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowedHeaders(
                         "Authorization",
                         "Content-Type",
-                        "X-Request-ID"
+                        "X-Request-ID",
+                        "X-Sit-As",
+                        "X-Device-Id"
                 )
                 .exposedHeaders(
                         "X-Request-ID",

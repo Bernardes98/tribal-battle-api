@@ -1,0 +1,38 @@
+databaseChangeLog:
+  - changeSet:
+      id: 055-sitter
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_sitter
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_sitter } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: owner_player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: sitter_player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: ended_at, type: TIMESTAMP WITH TIME ZONE }
+        - createIndex:
+            tableName: game_sitter
+            indexName: idx_game_sitter_owner
+            columns:
+              - column: { name: owner_player_id }
+        - createIndex:
+            tableName: game_sitter
+            indexName: idx_game_sitter_sitter
+            columns:
+              - column: { name: sitter_player_id }
+        - createTable:
+            tableName: game_sit_log
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_sit_log } }
+              - column: { name: sitter_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: owner_player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: action, type: VARCHAR(120), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - createIndex:
+            tableName: game_sit_log
+            indexName: idx_game_sit_log_owner
+            columns:
+              - column: { name: owner_player_id }
+              - column: { name: created_at }

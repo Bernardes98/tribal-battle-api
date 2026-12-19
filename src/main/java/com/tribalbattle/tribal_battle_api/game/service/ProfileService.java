@@ -35,6 +35,7 @@ public class ProfileService {
     @Transactional
     public ProfileResponse update(String authorizationHeader, UUID worldId, ProfileRequest request) {
         GamePlayer player = access.requirePlayer(access.requireUser(authorizationHeader), worldId);
+        access.requireNotSitting();
         if (request == null) {
             throw GameException.badRequest("PROFILE_EMPTY", "Nada para salvar.");
         }

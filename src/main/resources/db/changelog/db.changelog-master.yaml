@@ -125,3 +125,5 @@ databaseChangeLog:
       file: db/changelog/changes/053-tribe-crest.yaml
   - include:
       file: db/changelog/changes/054-world-fame.yaml
+  - include:
+      file: db/changelog/changes/055-sitter.yaml

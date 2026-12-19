@@ -48,6 +48,7 @@ public class VacationService {
     @Transactional
     public VacationResponse book(String authorizationHeader, UUID worldId, int days) {
         GamePlayer player = player(authorizationHeader, worldId);
+        access.requireNotSitting();
         GameAccess.requireOpen(access.requireWorld(worldId));
         Instant now = access.now();
         if (days < MIN_DAYS || days > MAX_DAYS) {
@@ -73,6 +74,7 @@ public class VacationService {
     @Transactional
     public VacationResponse end(String authorizationHeader, UUID worldId) {
         GamePlayer player = player(authorizationHeader, worldId);
+        access.requireNotSitting();
         Instant now = access.now();
         switch (status(player, now)) {
             case "PENDING" -> {
