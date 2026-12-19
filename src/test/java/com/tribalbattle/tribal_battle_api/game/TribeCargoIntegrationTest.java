@@ -66,7 +66,7 @@ class TribeCargoIntegrationTest {
         assertThat(list.get("canEdit").asBoolean()).isFalse();
         assertThat(list.get("cargos").size()).isEqualTo(4);
         assertThat(list.get("cargos").get(0).get("name").asText()).isEqualTo("Diplomata");
-        assertThat(list.get("catalog").size()).isEqualTo(7);
+        assertThat(list.get("catalog").size()).isEqualTo(8);
         String diplomata = list.get("cargos").get(0).get("id").asText();
         String recrutador = list.get("cargos").get(1).get("id").asText();
         assertThat(json(perform(get(cargos), founder)).get("canEdit").asBoolean()).isTrue();
@@ -156,7 +156,7 @@ class TribeCargoIntegrationTest {
         assertThat(recAfter.get("invites").size()).isZero();
 
         // Leaders keep every permission without a cargo.
-        assertThat(json(perform(get("/api/v1/game/tribes/" + tribeId), founder)).get("permissions").size()).isEqualTo(7);
+        assertThat(json(perform(get("/api/v1/game/tribes/" + tribeId), founder)).get("permissions").size()).isEqualTo(8);
 
         // The history keeps track of it.
         JsonNode history = json(perform(get("/api/v1/game/tribes/" + tribeId + "/history").param("filter", "members"), founder));

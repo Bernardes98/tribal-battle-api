@@ -1270,3 +1270,15 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
   - `POST /api/v1/game/tribes/{tribeId}/wars` com `{otherTribeId, reason}`: 201. 409 `WAR_EXISTS` se já estão em guerra;
   - `POST /api/v1/game/wars/{warId}/peace?tribeId=`: oferece paz, ou aceita a do outro lado. 409 `PEACE_PENDING` se a sua tribo já ofereceu;
   - `DELETE /api/v1/game/wars/{warId}/peace?tribeId=`: retira a sua oferta ou recusa a do outro lado.
+
+## 77. Enquetes na tribo
+
+- Nova permissão de cargo `POLLS` ("Abrir enquetes"). O fundador e os líderes já têm.
+- Uma enquete tem pergunta (3 a 200 letras), de 2 a 6 opções diferentes (até 100 letras cada), escolha única ou várias (`multiple`), voto secreto opcional (`secret`: mostra só as contagens) e prazo de 1, 3 ou 7 dias (`hours` 24, 72 ou 168) ou sem prazo (`null`). A pergunta e as opções passam pelo filtro de palavras.
+- Cada membro vota, muda o voto ou tira o voto enquanto a enquete está aberta. Depois do prazo, ou quando alguém encerra, ela para de aceitar votos e o resultado fica guardado.
+- Quem abriu a enquete, ou quem tem a permissão, pode encerrar e apagar. No máximo 10 enquetes abertas por tribo. Abrir e encerrar avisam no chat da tribo.
+- **Endpoints:**
+  - `GET /api/v1/game/tribes/{tribeId}/polls`: `canCreate`, `waiting` (abertas em que você ainda não votou) e `polls` (abertas e as 20 últimas encerradas), com cada opção, os votos, se é sua e quem votou (vazio quando é secreta);
+  - `POST /api/v1/game/tribes/{tribeId}/polls` com `{question, options, multiple, secret, hours}`: 201;
+  - `PUT /api/v1/game/polls/{pollId}/vote` com `{optionIds}` (lista vazia tira o voto);
+  - `POST /api/v1/game/polls/{pollId}/close` e `DELETE /api/v1/game/polls/{pollId}`.

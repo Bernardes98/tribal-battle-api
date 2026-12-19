@@ -8,7 +8,8 @@ public enum TribePermission {
     FORUM("Moderar o fórum", "apagar tópicos do fórum"),
     TREASURY("Usar o tesouro", "subir habilidades com o tesouro"),
     CIRCULAR("Enviar circulares", "enviar circulares"),
-    SUPPORT("Fechar pedidos de apoio", "fechar pedidos de apoio de outros membros");
+    SUPPORT("Fechar pedidos de apoio", "fechar pedidos de apoio de outros membros"),
+    POLLS("Abrir enquetes", "abrir e encerrar enquetes");
 
     private final String label;
     private final String action;
