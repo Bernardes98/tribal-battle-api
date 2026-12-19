@@ -141,3 +141,5 @@ databaseChangeLog:
       file: db/changelog/changes/061-client-errors.yaml
   - include:
       file: db/changelog/changes/062-seasons.yaml
+  - include:
+      file: db/changelog/changes/063-diplomacy.yaml

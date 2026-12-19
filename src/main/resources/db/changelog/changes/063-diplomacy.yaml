@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 063-diplomacy
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_tribe_proposal
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_tribe_proposal } }
+              - column: { name: tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: other_tribe_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: type, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: proposed_by, type: VARCHAR(50), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: game_tribe_proposal
+            constraintName: uq_game_tribe_proposal
+            columnNames: tribe_id, other_tribe_id
+        - createIndex:
+            tableName: game_tribe_proposal
+            indexName: idx_game_tribe_proposal_other
+            columns:
+              - column: { name: other_tribe_id }

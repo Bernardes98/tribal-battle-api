@@ -1241,3 +1241,16 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
 ## 74. Brasão na lista de recrutamento
 
 - `GET /api/v1/game/worlds/{worldId}/recruiting` agora traz o `crest` de cada tribo (mesmo formato do brasão no perfil da tribo), para a lista de tribos recrutando desenhar o brasão ao lado do nome.
+
+## 75. Diplomacia com acordos
+
+- A marcação de antes continua: cada tribo marca outra como aliada, pacto de não agressão ou inimiga só do seu lado (`PUT /tribes/{id}/relations/{otherId}`).
+- **Acordo das duas tribos:** uma tribo propõe aliança (`ALLY`) ou pacto de não agressão (`NAP`) e a outra aceita. Ao aceitar, as duas ficam marcadas do mesmo jeito. Se a outra tribo já tinha proposto a mesma coisa, propor de volta fecha o acordo na hora. Inimizade não precisa de proposta.
+- Proposta, aceite, recusa e retirada ficam no Histórico das duas tribos (filtro Diplomacia). A tribo que recebe a proposta e as duas tribos, quando o acordo fecha, ganham um aviso no chat da tribo.
+- Quem tem a permissão Diplomacia propõe, aceita, recusa e retira; qualquer membro vê a tela.
+- **Endpoints:**
+  - `GET /api/v1/game/tribes/{tribeId}/diplomacy`: `relations` com cada outra tribo, `ours` (como marcamos), `theirs` (como ela nos marca) e `mutual`; `received` e `sent` com as propostas; `canEdit`.
+  - `POST /api/v1/game/tribes/{tribeId}/diplomacy/proposals` com `{otherTribeId, type}`. 400 `PACT_TYPE` para outro tipo; 409 `PACT_EXISTS` se o acordo já existe.
+  - `POST /api/v1/game/diplomacy/proposals/{id}/accept`: só a tribo que recebeu.
+  - `DELETE /api/v1/game/diplomacy/proposals/{id}?tribeId=`: recusa (tribo que recebeu) ou retira (tribo que propôs).
+- Dissolver uma tribo apaga as propostas dela.

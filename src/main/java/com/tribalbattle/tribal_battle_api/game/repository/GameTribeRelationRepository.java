@@ -13,6 +13,8 @@ public interface GameTribeRelationRepository extends JpaRepository<GameTribeRela
 
     Optional<GameTribeRelation> findByTribeIdAndOtherTribeId(UUID tribeId, UUID otherTribeId);
 
+    List<GameTribeRelation> findAllByOtherTribeId(UUID otherTribeId);
+
     void deleteAllByTribeId(UUID tribeId);
 
     void deleteAllByOtherTribeId(UUID otherTribeId);
