@@ -13,10 +13,19 @@ public final class AdminDtos {
     }
 
     public record AdminWorld(UUID id, String name, String slug, double speed, double unitSpeed, int size, long players,
-                             Instant createdAt, Instant endedAt, String winnerTag) {
+                             Instant createdAt, Instant endedAt, String winnerTag,
+                             com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WorldRulesResponse rules, String inviteCode) {
     }
 
-    public record CreateWorldRequest(String name, Double speed, Double unitSpeed, Integer size) {
+    /**
+     * Rules left out keep the usual game: hero, night, morale and events on, the server's protection.
+     *
+     * @param beginnerProtectionHours 0 for none; null for the server's setting
+     * @param privateWorld only who has the invitation link can join
+     */
+    public record CreateWorldRequest(String name, Double speed, Double unitSpeed, Integer size,
+                                     Boolean hero, Boolean night, Boolean morale, Boolean events,
+                                     Integer beginnerProtectionHours, Boolean privateWorld) {
     }
 
     public record AdminUserPlayer(UUID playerId, UUID worldId, String worldName, String name, long points, long villages) {

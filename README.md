@@ -1125,3 +1125,22 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
 - As respostas ficam guardadas por 60 segundos, porque qualquer visitante pode pedir.
 - O ranking reaproveita o de `TribeService` (`publicRanking`, sem as marcas de "você"); o hall da fama, `FameService.hall()`.
 - Teste: `PublicPagesIntegrationTest`.
+
+## 67. Mundos com regras diferentes
+
+- Cada mundo guarda as suas regras (`game_world`, migração `059-world-rules`): `hero_enabled`, `night_enabled`, `morale_enabled`, `events_enabled` (todas ligadas por padrão), `beginner_protection_hours` e `invite_code`.
+- As regras são aplicadas em um lugar só, `WorldRules`:
+  - **sem noite**: a defesa nunca ganha o bônus noturno;
+  - **sem moral**: o ataque sempre vale 100%;
+  - **sem eventos**: nenhum evento roda (nem o bônus de construção, recrutamento ou saque), e `GET /worlds/{id}/events` vem vazio;
+  - **sem herói**: recrutar o Herói → `409 HERO_DISABLED`.
+- **Proteção de iniciante do mundo**: em horas reais, de 0 a 240. Sem ela, vale a do servidor (`BEGINNER_PROTECTION`), dividida pela velocidade do mundo.
+- **Mundo privado** (com `invite_code`):
+  - não aparece na lista para quem não entrou nele, nem nas páginas públicas;
+  - `GET /api/v1/game/invites/{code}` mostra o mundo (`404 INVITE_NOT_FOUND` se o código não existe);
+  - para entrar, `POST /worlds/{id}/join` precisa do `inviteCode` certo (`403 WORLD_PRIVATE`).
+- Administração:
+  - `POST /api/v1/admin/worlds` aceita `hero`, `night`, `morale`, `events`, `beginnerProtectionHours` e `privateWorld`;
+  - `POST /api/v1/admin/worlds/{id}/invite` troca o link (o antigo para de funcionar; `409 WORLD_PUBLIC` num mundo aberto).
+- `WorldResponse` e `AdminWorld` trazem `rules` (`hero`, `night`, `morale`, `events`, `beginnerProtectionHours`, `privateWorld`).
+- Teste: `WorldRulesIntegrationTest`.

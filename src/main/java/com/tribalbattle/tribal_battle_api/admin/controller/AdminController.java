@@ -74,6 +74,13 @@ public class AdminController {
         return service.createWorld(authorization, request);
     }
 
+    @PostMapping("/worlds/{worldId}/invite")
+    @Operation(summary = "A new invitation code for a private world; the old link stops working")
+    public AdminWorld newInvite(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+                                @PathVariable UUID worldId) {
+        return service.newInvite(authorization, worldId);
+    }
+
     @PostMapping("/worlds/{worldId}/end")
     @Operation(summary = "Close a world for good, without a winner")
     public AdminWorld endWorld(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,

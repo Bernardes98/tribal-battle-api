@@ -22,7 +22,8 @@ public final class GameDtos {
     // ---------------------------------------------------------- requests
 
     public record JoinWorldRequest(
-            @Size(min = 2, max = 30) String playerName
+            @Size(min = 2, max = 30) String playerName,
+            @Size(max = 20) String inviteCode
     ) {
     }
 
@@ -69,8 +70,14 @@ public final class GameDtos {
             boolean joined,
             /** Set when the world has ended by domination. */
             Instant endedAt,
-            String winnerTribeTag
+            String winnerTribeTag,
+            WorldRulesResponse rules
     ) {
+    }
+
+    /** @param beginnerProtectionHours real hours a newcomer is protected for in this world */
+    public record WorldRulesResponse(boolean hero, boolean night, boolean morale, boolean events,
+                                     long beginnerProtectionHours, boolean privateWorld) {
     }
 
     public record VillageSummary(

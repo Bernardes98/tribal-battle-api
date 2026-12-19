@@ -96,7 +96,7 @@ public class PublicService {
 
     /** The worlds the public pages show. */
     private List<GameWorld> listedWorlds() {
-        return worldRepository.findAllByOrderByCreatedAtAsc();
+        return worldRepository.findAllByOrderByCreatedAtAsc().stream().filter(w -> !w.isPrivateWorld()).toList();
     }
 
     @SuppressWarnings("unchecked")

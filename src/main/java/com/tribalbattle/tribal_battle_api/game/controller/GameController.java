@@ -71,7 +71,17 @@ public class GameController {
             @Valid @RequestBody(required = false) JoinWorldRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(service.join(authorization, worldId, request == null ? null : request.playerName()));
+                .body(service.join(authorization, worldId, request == null ? null : request.playerName(),
+                        request == null ? null : request.inviteCode()));
+    }
+
+    @GetMapping("/invites/{code}")
+    @Operation(summary = "The private world an invitation code opens")
+    public WorldResponse invite(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable String code
+    ) {
+        return service.invite(authorization, code);
     }
 
     @GetMapping("/worlds/{worldId}/me")

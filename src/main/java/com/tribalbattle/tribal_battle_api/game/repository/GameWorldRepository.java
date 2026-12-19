@@ -12,4 +12,6 @@ public interface GameWorldRepository extends JpaRepository<GameWorld, UUID> {
     Optional<GameWorld> findBySlug(String slug);
 
     List<GameWorld> findAllByOrderByCreatedAtAsc();
+
+    java.util.Optional<GameWorld> findByInviteCode(String inviteCode);
 }

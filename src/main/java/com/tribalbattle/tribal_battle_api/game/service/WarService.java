@@ -31,6 +31,7 @@ import com.tribalbattle.tribal_battle_api.game.repository.GameVillageRepository;
 import com.tribalbattle.tribal_battle_api.game.rules.BuildingType;
 import com.tribalbattle.tribal_battle_api.game.rules.CombatResolver;
 import com.tribalbattle.tribal_battle_api.game.rules.NightAndMorale;
+import com.tribalbattle.tribal_battle_api.game.rules.WorldRules;
 import com.tribalbattle.tribal_battle_api.game.rules.CommandType;
 import com.tribalbattle.tribal_battle_api.game.rules.GameFormulas;
 import com.tribalbattle.tribal_battle_api.game.rules.UnitType;
@@ -137,11 +138,11 @@ public class WarService {
         // The origin was just brought up to date in memory; a read-only request does not store it.
         long ownPoints = villageRepository.totalPointsExcept(context.player().getId(), context.village().getId())
                 + context.village().getPoints();
-        double morale = NightAndMorale.morale(
+        double morale = WorldRules.morale(context.world(),
                 ownPoints,
                 barbarianTarget ? 0 : villageRepository.totalPoints(target.getPlayerId()),
                 barbarianTarget);
-        boolean nightArrival = NightAndMorale.nightFactor(context.now().plusMillis(travelMillis), barbarianTarget) > 1;
+        boolean nightArrival = WorldRules.nightFactor(context.world(), context.now().plusMillis(travelMillis), barbarianTarget) > 1;
         return new TravelPreviewResponse(distance, travelMillis, slowest.name(), morale, nightArrival);
     }
 

@@ -122,6 +122,9 @@ public class ProgressService {
     }
 
     static EventsResponse events(GameWorld world, Instant now) {
+        if (!world.eventsOn()) {
+            return new EventsResponse(null, null, now);
+        }
         WorldEvent.Occurrence active = WorldEvent.activeAt(world.getCreatedAt(), now);
         WorldEvent.Occurrence next = WorldEvent.nextAfter(world.getCreatedAt(), now);
         return new EventsResponse(event(active), event(next), now);

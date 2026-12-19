@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 059-world-rules
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_world
+            columns:
+              - column: { name: hero_enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: night_enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: morale_enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: events_enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: beginner_protection_hours, type: INTEGER }
+              - column: { name: invite_code, type: VARCHAR(12) }
+        - addUniqueConstraint:
+            tableName: game_world
+            constraintName: uq_game_world_invite_code
+            columnNames: invite_code

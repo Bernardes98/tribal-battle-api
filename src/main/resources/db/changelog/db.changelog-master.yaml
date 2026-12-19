@@ -133,3 +133,5 @@ databaseChangeLog:
       file: db/changelog/changes/057-admin-moderation.yaml
   - include:
       file: db/changelog/changes/058-account-security.yaml
+  - include:
+      file: db/changelog/changes/059-world-rules.yaml

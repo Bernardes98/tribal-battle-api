@@ -126,16 +126,37 @@ public class GameService {
                 .map(GamePlayer::getWorldId)
                 .collect(Collectors.toSet());
         return worldRepository.findAllByOrderByCreatedAtAsc().stream()
+                .filter(world -> !world.isPrivateWorld() || joined.contains(world.getId()))
                 .map(world -> toWorld(world, joined.contains(world.getId())))
                 .toList();
     }
 
+    /** The private world an invitation code opens. */
+    @Transactional(readOnly = true)
+    public WorldResponse invite(String authorizationHeader, String code) {
+        AppUser user = requireUser(authorizationHeader);
+        GameWorld world = worldRepository.findByInviteCode(code == null ? "" : code.trim().toUpperCase(java.util.Locale.ROOT))
+                .orElseThrow(() -> GameException.notFound("INVITE_NOT_FOUND", "Este convite não vale mais. Peça um link novo a quem convidou."));
+        return toWorld(world, playerRepository.findByWorldIdAndUserId(world.getId(), user.getId()).isPresent());
+    }
+
     @Transactional
     public PlayerResponse join(String authorizationHeader, UUID worldId, String requestedName) {
+        return join(authorizationHeader, worldId, requestedName, null);
+    }
+
+    @Transactional
+    public PlayerResponse join(String authorizationHeader, UUID worldId, String requestedName, String inviteCode) {
         AppUser user = requireUser(authorizationHeader);
         accountSecurity.requireVerifiedEmail(user);
         GameWorld world = requireWorld(worldId);
         GameAccess.requireOpen(world);
+        if (world.isPrivateWorld()
+                && playerRepository.findByWorldIdAndUserId(worldId, user.getId()).isEmpty()
+                && (inviteCode == null || !world.getInviteCode().equalsIgnoreCase(inviteCode.trim()))) {
+            throw new GameException(org.springframework.http.HttpStatus.FORBIDDEN, "WORLD_PRIVATE",
+                    "Este mundo é privado. Entre pelo link de convite.");
+        }
 
         java.util.Optional<GamePlayer> existing = playerRepository.findByWorldIdAndUserId(worldId, user.getId());
         if (existing.isPresent()) {
@@ -178,10 +199,13 @@ public class GameService {
         TribeBonusSync.apply(village, bonusSync.levels(player.getId()));
         villageRepository.save(village);
         spawnBarbarians(world, position[0], position[1]);
-        if (!beginnerProtection.isZero()) {
+        // A world's own setting is in real hours; the server's setting shrinks with world speed.
+        long protectionMillis = world.getBeginnerProtectionHours() == null
+                ? Math.round(beginnerProtection.toMillis() / world.getSpeed())
+                : java.time.Duration.ofHours(world.getBeginnerProtectionHours()).toMillis();
+        if (protectionMillis > 0) {
             // Same rule for a fresh start after losing every village.
-            player.setProtectedUntil(gameClock.instant().plusMillis(
-                    Math.round(beginnerProtection.toMillis() / world.getSpeed())));
+            player.setProtectedUntil(gameClock.instant().plusMillis(protectionMillis));
             playerRepository.save(player);
         }
 
@@ -237,6 +261,9 @@ public class GameService {
         GameVillage village = context.village();
         UnitType type = parseUnit(unit);
         if (type == UnitType.HERO) {
+            if (!context.world().heroOn()) {
+                throw GameException.conflict("HERO_DISABLED", "Este mundo é jogado sem Herói.");
+            }
             if (amount != 1) {
                 throw GameException.badRequest("HERO_ONE", "Convoque um Herói por vez.");
             }
@@ -280,12 +307,12 @@ public class GameService {
 
     /** World speed for construction, boosted during the masons' festival. */
     public static double buildSpeed(GameWorld world, Instant now) {
-        return world.getSpeed() * WorldEvent.factor(WorldEvent.MASONS_FESTIVAL, world.getCreatedAt(), now);
+        return world.getSpeed() * com.tribalbattle.tribal_battle_api.game.rules.WorldRules.eventFactor(world, WorldEvent.MASONS_FESTIVAL, now);
     }
 
     /** World speed for recruitment, boosted while the war drums beat. */
     private static double recruitSpeed(GameWorld world, Instant now) {
-        return world.getSpeed() * WorldEvent.factor(WorldEvent.WAR_DRUMS, world.getCreatedAt(), now);
+        return world.getSpeed() * com.tribalbattle.tribal_battle_api.game.rules.WorldRules.eventFactor(world, WorldEvent.WAR_DRUMS, now);
     }
 
     private Context load(String authorizationHeader, UUID villageId) {
@@ -398,8 +425,19 @@ public class GameService {
                 playerRepository.countByWorldId(world.getId()),
                 joined,
                 world.getEndedAt(),
-                world.getWinnerTribeTag()
+                world.getWinnerTribeTag(),
+                rulesOf(world, beginnerProtection)
         );
+    }
+
+    /** The rules of a world, as the pages show them. */
+    public static com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WorldRulesResponse rulesOf(GameWorld world, java.time.Duration serverProtection) {
+        return new com.tribalbattle.tribal_battle_api.game.dto.GameDtos.WorldRulesResponse(
+                world.heroOn(), world.nightOn(), world.moraleOn(), world.eventsOn(),
+                world.getBeginnerProtectionHours() == null
+                        ? Math.round(serverProtection.toHours() / world.getSpeed())
+                        : world.getBeginnerProtectionHours(),
+                world.isPrivateWorld());
     }
 
     private PlayerResponse toPlayer(GamePlayer player) {
@@ -485,7 +523,7 @@ public class GameService {
                             unit.population(),
                             GameFormulas.recruitMillisPerUnit(unit, Math.max(1, level), recruitSpeed),
                             !available ? 0
-                                    : unit == UnitType.HERO ? (hasHero ? 0 : Math.min(1, VillageEngine.maxRecruitable(village, unit)))
+                                    : unit == UnitType.HERO ? (hasHero || !context.world().heroOn() ? 0 : Math.min(1, VillageEngine.maxRecruitable(village, unit)))
                                     : maxRecruitable(village, unit, emissaryCoins),
                             researched,
                             unit == UnitType.EMISSARY ? emissaryCoins : 0

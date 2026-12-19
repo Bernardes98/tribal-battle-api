@@ -16,6 +16,7 @@ import com.tribalbattle.tribal_battle_api.game.repository.FarmResultRepository;
 import com.tribalbattle.tribal_battle_api.game.repository.GamePlayerItemRepository;
 import com.tribalbattle.tribal_battle_api.game.rules.HeroItem;
 import com.tribalbattle.tribal_battle_api.game.rules.NightAndMorale;
+import com.tribalbattle.tribal_battle_api.game.rules.WorldRules;
 import com.tribalbattle.tribal_battle_api.game.entity.GameReport;
 import com.tribalbattle.tribal_battle_api.game.entity.GameSupport;
 import com.tribalbattle.tribal_battle_api.game.entity.GameTransport;
@@ -285,11 +286,11 @@ public class CommandProcessor {
         double ramFactor = attackerItem != null && attackerItem.unit() == UnitType.RAM ? attackerItem.siege() : 1;
         double trebuchetFactor = attackerItem != null && attackerItem.unit() == UnitType.TREBUCHET ? attackerItem.siege() : 1;
         boolean barbarianTarget = target.getPlayerId() == null;
-        double morale = origin.getPlayerId() == null ? 1 : NightAndMorale.morale(
+        double morale = origin.getPlayerId() == null ? 1 : WorldRules.morale(world,
                 villageRepository.totalPoints(origin.getPlayerId()),
                 barbarianTarget ? 0 : villageRepository.totalPoints(target.getPlayerId()),
                 barbarianTarget);
-        double nightFactor = NightAndMorale.nightFactor(at, barbarianTarget);
+        double nightFactor = WorldRules.nightFactor(world, at, barbarianTarget);
         CombatResolver.Outcome outcome = CombatResolver.resolve(attackers, defenders, wallBefore, luckValue,
                 new CombatResolver.Modifiers(VillageEngine.attackBonus(origin), VillageEngine.defenseBonus(target),
                         unitAttack, unitDefense, ramFactor, morale, nightFactor));
@@ -353,7 +354,7 @@ public class CommandProcessor {
         long baseCapacity = survivors.entrySet().stream()
                 .mapToLong(entry -> (long) entry.getKey().carry() * entry.getValue())
                 .sum();
-        long capacity = (long) Math.floor(baseCapacity * WorldEvent.factor(WorldEvent.LOOT_MOON, world.getCreatedAt(), at));
+        long capacity = (long) Math.floor(baseCapacity * WorldRules.eventFactor(world, WorldEvent.LOOT_MOON, at));
         long[] loot = {0, 0, 0};
         if (outcome.battle() && outcome.attackerWon() && capacity > 0) {
             loot = plunder(target, capacity);

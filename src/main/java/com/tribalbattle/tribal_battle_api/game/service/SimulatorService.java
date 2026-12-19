@@ -80,7 +80,7 @@ public class SimulatorService {
                 attackers.put(unit.name(), amount);
             }
         });
-        double morale = NightAndMorale.morale(villageRepository.totalPoints(player.getId()),
+        double morale = com.tribalbattle.tribal_battle_api.game.rules.WorldRules.morale(context.world(), villageRepository.totalPoints(player.getId()),
                 barbarian ? 0 : villageRepository.totalPoints(target.getPlayerId()), barbarian);
 
         Map<String, Integer> defenders = new LinkedHashMap<>();
@@ -115,7 +115,7 @@ public class SimulatorService {
                 origin.getTribeAttack(),
                 origin.unitCount(UnitType.HERO) > 0 && player.getHeroItem() != null ? player.getHeroItem().name() : null,
                 (int) Math.round(morale * 100),
-                NightAndMorale.nightFactor(context.now(), barbarian) > 1,
+                com.tribalbattle.tribal_battle_api.game.rules.WorldRules.nightFactor(context.world(), context.now(), barbarian) > 1,
                 target.getName(),
                 target.getX(),
                 target.getY(),

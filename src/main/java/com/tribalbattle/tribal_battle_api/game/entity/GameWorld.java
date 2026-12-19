@@ -70,6 +70,54 @@ public class GameWorld {
     @Column(name = "winner_tribe_tag", length = 10)
     private String winnerTribeTag;
 
+    /** Whether players may summon a hero in this world. */
+    @Builder.Default
+    @Column(name = "hero_enabled", nullable = false)
+    private Boolean heroEnabled = true;
+
+    /** Whether defense is stronger at night in this world. */
+    @Builder.Default
+    @Column(name = "night_enabled", nullable = false)
+    private Boolean nightEnabled = true;
+
+    /** Whether attacking a much smaller player is weakened by morale. */
+    @Builder.Default
+    @Column(name = "morale_enabled", nullable = false)
+    private Boolean moraleEnabled = true;
+
+    /** Whether the rotating world events (festivals, war drums, loot moon) happen. */
+    @Builder.Default
+    @Column(name = "events_enabled", nullable = false)
+    private Boolean eventsEnabled = true;
+
+    /** Hours of beginner protection, before world speed; null uses the server's setting. */
+    @Column(name = "beginner_protection_hours")
+    private Integer beginnerProtectionHours;
+
+    /** Set on a private world: only who has the code can join. */
+    @Column(name = "invite_code", length = 12, unique = true)
+    private String inviteCode;
+
+    public boolean isPrivateWorld() {
+        return inviteCode != null;
+    }
+
+    public boolean heroOn() {
+        return !Boolean.FALSE.equals(heroEnabled);
+    }
+
+    public boolean nightOn() {
+        return !Boolean.FALSE.equals(nightEnabled);
+    }
+
+    public boolean moraleOn() {
+        return !Boolean.FALSE.equals(moraleEnabled);
+    }
+
+    public boolean eventsOn() {
+        return !Boolean.FALSE.equals(eventsEnabled);
+    }
+
     public boolean isEnded() {
         return endedAt != null;
     }

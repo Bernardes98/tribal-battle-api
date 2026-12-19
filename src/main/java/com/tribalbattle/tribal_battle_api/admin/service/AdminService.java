@@ -88,6 +88,9 @@ public class AdminService {
     private final FameService fame;
     private final Clock gameClock;
 
+    @Value("${app.game.beginner-protection:P3D}")
+    private java.time.Duration serverProtection;
+
     @Value("${app.multi-account.network-days:7}")
     private int networkDays;
 
@@ -181,12 +184,50 @@ public class AdminService {
         if (size < 200 || size > 1000) {
             throw GameException.badRequest("ADMIN_WORLD_SIZE", "O tamanho do mapa vai de 200 a 1000.");
         }
+        Integer protection = request.beginnerProtectionHours();
+        if (protection != null && (protection < 0 || protection > 240)) {
+            throw GameException.badRequest("ADMIN_WORLD_PROTECTION", "A proteção de iniciante vai de 0 a 240 horas.");
+        }
         String base = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
         String slug = (base.isEmpty() ? "mundo" : base.length() > 40 ? base.substring(0, 40) : base)
                 + "-" + UUID.randomUUID().toString().substring(0, 6);
         GameWorld world = worldRepository.save(GameWorld.builder()
-                .slug(slug).name(name).size(size).speed(speed).unitSpeed(unitSpeed).build());
+                .slug(slug).name(name).size(size).speed(speed).unitSpeed(unitSpeed)
+                .heroEnabled(!Boolean.FALSE.equals(request.hero()))
+                .nightEnabled(!Boolean.FALSE.equals(request.night()))
+                .moraleEnabled(!Boolean.FALSE.equals(request.morale()))
+                .eventsEnabled(!Boolean.FALSE.equals(request.events()))
+                .beginnerProtectionHours(protection)
+                .inviteCode(Boolean.TRUE.equals(request.privateWorld()) ? newInviteCode() : null)
+                .build());
         return toWorld(world);
+    }
+
+    /** Gives a private world a new invitation code; the old link stops working. */
+    @Transactional
+    public AdminWorld newInvite(String authorizationHeader, UUID worldId) {
+        requireAdmin(authorizationHeader);
+        GameWorld world = worldRepository.findById(worldId)
+                .orElseThrow(() -> GameException.notFound("WORLD_NOT_FOUND", "Mundo não encontrado."));
+        if (!world.isPrivateWorld()) {
+            throw GameException.conflict("WORLD_PUBLIC", "Este mundo é aberto a todos; não tem convite.");
+        }
+        world.setInviteCode(newInviteCode());
+        return toWorld(worldRepository.save(world));
+    }
+
+    private String newInviteCode() {
+        String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        String code;
+        do {
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < 8; i++) {
+                out.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            }
+            code = out.toString();
+        } while (worldRepository.findByInviteCode(code).isPresent());
+        return code;
     }
 
     /** Closes a world for good, without a winner; it goes to the hall of fame as it is. */
@@ -368,7 +409,8 @@ public class AdminService {
     private AdminWorld toWorld(GameWorld world) {
         return new AdminWorld(world.getId(), world.getName(), world.getSlug(), world.getSpeed(), world.getUnitSpeed(),
                 world.getSize(), playerRepository.countByWorldId(world.getId()), world.getCreatedAt(), world.getEndedAt(),
-                world.getWinnerTribeTag());
+                world.getWinnerTribeTag(), com.tribalbattle.tribal_battle_api.game.service.GameService.rulesOf(world, serverProtection),
+                world.getInviteCode());
     }
 
     private AdminUser toUser(AppUser user) {
