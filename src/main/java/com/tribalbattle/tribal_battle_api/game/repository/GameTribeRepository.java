@@ -26,4 +26,7 @@ public interface GameTribeRepository extends JpaRepository<GameTribe, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from GameTribe t where t.id = :id")
     Optional<GameTribe> lockById(@Param("id") UUID id);
+
+    @Query("select t from GameTribe t where t.worldId = :worldId and (lower(t.name) like :pattern or lower(t.tag) like :pattern)")
+    List<GameTribe> search(@Param("worldId") UUID worldId, @Param("pattern") String pattern, org.springframework.data.domain.Pageable page);
 }

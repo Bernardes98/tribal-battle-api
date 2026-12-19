@@ -121,4 +121,8 @@ public interface GameVillageRepository extends JpaRepository<GameVillage, UUID> 
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.data.jpa.repository.Query("update GameVillage v set v.buildTemplateId = null where v.buildTemplateId = :templateId")
     int detachTemplate(@org.springframework.data.repository.query.Param("templateId") UUID templateId);
+
+    List<GameVillage> findTop20ByWorldIdAndNameContainingIgnoreCaseOrderByPointsDesc(UUID worldId, String name);
+
+    List<GameVillage> findTop20ByWorldIdAndNameStartingWithIgnoreCaseOrderByPointsDesc(UUID worldId, String name);
 }

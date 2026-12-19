@@ -1295,3 +1295,10 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
   - `POST /api/v1/game/worlds/{worldId}/friends` com `{playerName}`: 201;
   - `POST /api/v1/game/friends/{id}/accept`;
   - `DELETE /api/v1/game/friends/{id}` recusa, cancela ou desfaz a amizade.
+
+## 79. Busca geral
+
+- `GET /api/v1/game/worlds/{worldId}/search?q=` procura no mundo, de uma vez, **jogadores** (pelo nome), **tribos** (pelo nome ou pela sigla) e **aldeias** (pelo nome). Até 8 de cada. O nome igual vem primeiro, depois os que começam com o texto e por fim os que só o contêm.
+- Coordenadas como `500|500`, `500 500`, `500,500` ou `(500|500) K55` são lidas como um ponto do mapa: a resposta traz `x` e `y` e as aldeias num raio de 3 campos, da mais perto para a mais longe.
+- Menos de 2 letras devolvem listas vazias. `%` e `_` contam como letras normais.
+- Cada jogador vem com tribo, pontos e aldeias. Cada tribo vem com brasão e número de membros. Cada aldeia vem com coordenadas, pontos, dono e tribo do dono (sem dono quando é bárbara).

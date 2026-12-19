@@ -26,4 +26,8 @@ public interface GamePlayerRepository extends JpaRepository<GamePlayer, UUID> {
     boolean existsByWorldIdAndNameIgnoreCase(UUID worldId, String name);
 
     Optional<GamePlayer> findByWorldIdAndNameIgnoreCase(UUID worldId, String name);
+
+    List<GamePlayer> findTop20ByWorldIdAndNameContainingIgnoreCase(UUID worldId, String name);
+
+    List<GamePlayer> findTop20ByWorldIdAndNameStartingWithIgnoreCase(UUID worldId, String name);
 }
