@@ -1282,3 +1282,16 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
   - `POST /api/v1/game/tribes/{tribeId}/polls` com `{question, options, multiple, secret, hours}`: 201;
   - `PUT /api/v1/game/polls/{pollId}/vote` com `{optionIds}` (lista vazia tira o voto);
   - `POST /api/v1/game/polls/{pollId}/close` e `DELETE /api/v1/game/polls/{pollId}`.
+
+## 78. Amigos
+
+- Cada jogador tem uma lista de amigos por mundo (até 100). Um pedido vira amizade quando o outro aceita; se os dois pedirem um ao outro, a amizade sai na hora.
+- Não dá para pedir a si mesmo (`FRIEND_SELF`), a quem bloqueou você ou foi bloqueado por você (`FRIEND_BLOCKED`), nem repetir um pedido (`FRIEND_PENDING`) ou uma amizade que já existe (`FRIEND_EXISTS`).
+- **Presença:** um amigo está online quando tem o canal de tempo real aberto. Quando ele fecha o último, o servidor guarda a hora ("visto há…"). Esse horário fica só na memória e some se o servidor reiniciar.
+- Pedidos, aceites e amizades desfeitas chegam pelo canal de tempo real com o evento `friends`.
+- O perfil de jogador (`GET /players/{id}`) ganhou o campo `friend` com `status` (`NONE`, `SENT`, `RECEIVED` ou `FRIEND`) e o `requestId`.
+- **Endpoints:**
+  - `GET /api/v1/game/worlds/{worldId}/friends`: `online` (quantos amigos online), `friends` (online primeiro), `received` e `sent`;
+  - `POST /api/v1/game/worlds/{worldId}/friends` com `{playerName}`: 201;
+  - `POST /api/v1/game/friends/{id}/accept`;
+  - `DELETE /api/v1/game/friends/{id}` recusa, cancela ou desfaz a amizade.

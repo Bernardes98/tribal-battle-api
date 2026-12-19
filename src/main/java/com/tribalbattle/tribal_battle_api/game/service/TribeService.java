@@ -71,6 +71,7 @@ public class TribeService {
     private final com.tribalbattle.tribal_battle_api.game.repository.GameTribeProposalRepository proposalRepository;
     private final TribeWarService wars;
     private final TribePollService polls;
+    private final FriendService friends;
     private final MessageService messageService;
     private final TribeChatLog tribeChat;
     private final TribeHistory history;
@@ -428,7 +429,8 @@ public class TribeService {
                 conquests.history(player.getId()),
                 viewer.getId().equals(player.getId()),
                 blockRepository.existsByPlayerIdAndBlockedId(viewer.getId(), player.getId()),
-                seasons.framesOf(player.getUserId())
+                seasons.framesOf(player.getUserId()),
+                friends.status(viewer, player.getId())
         );
     }
 

@@ -147,3 +147,5 @@ databaseChangeLog:
       file: db/changelog/changes/064-wars.yaml
   - include:
       file: db/changelog/changes/065-tribe-polls.yaml
+  - include:
+      file: db/changelog/changes/066-friends.yaml

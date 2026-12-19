@@ -116,7 +116,9 @@ public final class TribeDtos {
             /** True when the viewer blocked this player's messages. */
             boolean blocked,
             /** Season frames the player's account chose to show. */
-            SeasonDtos.Frames frames
+            SeasonDtos.Frames frames,
+            /** Whether the viewer and this player are friends, or asked to be. */
+            FriendDtos.FriendStatus friend
     ) {
     }
 

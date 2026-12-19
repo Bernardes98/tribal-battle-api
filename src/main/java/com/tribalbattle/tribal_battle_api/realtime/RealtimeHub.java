@@ -39,6 +39,8 @@ public class RealtimeHub {
     }
 
     private final Map<UUID, List<Stream>> byUser = new ConcurrentHashMap<>();
+    /** When each account closed its last open page; kept in memory, so it starts empty after a restart. */
+    private final Map<UUID, java.time.Instant> lastSeen = new ConcurrentHashMap<>();
 
     /** Opens a stream for an account; {@code playerIds} are its players in every world. */
     public SseEmitter open(UUID userId, Set<UUID> playerIds) {
@@ -56,6 +58,16 @@ public class RealtimeHub {
         emitter.onError(error -> drop.run());
         send(stream, "hello", Map.of());
         return emitter;
+    }
+
+    /** Whether the account has the game open right now. */
+    public boolean isOnline(UUID userId) {
+        return userId != null && !byUser.getOrDefault(userId, List.of()).isEmpty();
+    }
+
+    /** When the account last had the game open, if known since the server started. */
+    public java.time.Instant lastSeen(UUID userId) {
+        return userId == null ? null : lastSeen.get(userId);
     }
 
     /** How many streams are open now (for tests and the admin overview). */
@@ -118,6 +130,7 @@ public class RealtimeHub {
             streams.remove(stream);
             if (streams.isEmpty()) {
                 byUser.remove(stream.userId(), streams);
+                lastSeen.put(stream.userId(), java.time.Instant.now());
             }
         }
     }

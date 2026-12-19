@@ -1,0 +1,24 @@
+databaseChangeLog:
+  - changeSet:
+      id: 066-friends
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_friend
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_friend } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: player_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: friend_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: accepted, type: BOOLEAN, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: accepted_at, type: TIMESTAMP WITH TIME ZONE }
+        - addUniqueConstraint:
+            tableName: game_friend
+            constraintName: uq_game_friend
+            columnNames: player_id, friend_id
+        - createIndex:
+            tableName: game_friend
+            indexName: idx_game_friend_friend
+            columns:
+              - column: { name: friend_id }
