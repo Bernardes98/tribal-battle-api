@@ -1,0 +1,24 @@
+databaseChangeLog:
+  - changeSet:
+      id: 056-account-links
+      author: claude
+      changes:
+        - createTable:
+            tableName: app_user_trace
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_app_user_trace } }
+              - column: { name: user_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: kind, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: value_hash, type: VARCHAR(64), constraints: { nullable: false } }
+              - column: { name: first_seen, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: last_seen, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+        - addUniqueConstraint:
+            tableName: app_user_trace
+            constraintName: uq_app_user_trace
+            columnNames: user_id, kind, value_hash
+        - createIndex:
+            tableName: app_user_trace
+            indexName: idx_app_user_trace_value
+            columns:
+              - column: { name: kind }
+              - column: { name: value_hash }

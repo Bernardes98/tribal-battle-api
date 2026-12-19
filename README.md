@@ -1038,3 +1038,20 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
 - Decisões da conta ficam só com o dono (`GameAccess.requireNotSitting` → `403 SITTER_FORBIDDEN`): mudar o perfil, marcar ou encerrar férias, sair da tribo, dissolver a tribo. A gestão de substitutos sempre usa a conta do próprio jogador, mesmo com o cabeçalho.
 - Cada alteração bem-sucedida feita como substituto fica registrada para o dono em uma frase curta, como "Enviou tropas" ou "Renomeou uma aldeia". Quem grava é `SittingLogInterceptor`, com o texto vindo de `SitActions`. Prévias e simulações não são registradas.
 - Teste: `SitterIntegrationTest`.
+
+## 61. Controle de multi contas
+
+- Regra: **uma conta por pessoa em cada mundo**.
+- O que é guardado: a cada requisição do jogo, `AccountTraceInterceptor` anota de onde a conta joga, no máximo uma vez a cada 10 minutos por conta, aparelho e rede. Tabela `app_user_trace` (migração `056-account-links`). Duas marcas:
+  - o **aparelho**: um id aleatório que o navegador guarda e manda no cabeçalho `X-Device-Id`;
+  - a **rede**: o IP do cliente, respeitando `app.http.trust-forwarded-for`.
+- Os dois ficam só como hash SHA-256 com sal (`app.multi-account.salt`); o valor original não é guardado. Endereços da própria máquina (127.x, ::1) são ignorados, por isso o jogo local e os testes não ficam ligados entre si.
+- Duas contas estão **ligadas** quando:
+  - já usaram o mesmo aparelho;
+  - usaram a mesma rede nos últimos `app.multi-account.network-days` dias (padrão 7);
+  - ou uma é substituta da outra.
+- O que muda (`AccountLinks`):
+  - entrar num mundo onde outra conta do mesmo aparelho já joga → `409 MULTI_ACCOUNT`, com a dica de usar o substituto de conta;
+  - entre contas ligadas, enviar recursos, aceitar oferta do mercado, apoiar ou atacar → `409 MULTI_ACCOUNT_LINKED`.
+- A resposta nunca diz qual é a outra conta ligada.
+- Teste: `MultiAccountIntegrationTest` (mesmo aparelho, mesma rede, substituto).

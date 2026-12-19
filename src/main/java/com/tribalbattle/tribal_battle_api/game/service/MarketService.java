@@ -46,6 +46,7 @@ import java.util.stream.Collectors;
 public class MarketService {
 
     private final GameAccess access;
+    private final AccountLinks accountLinks;
     private final MissionTracker missionTracker;
     private final GameVillageRepository villageRepository;
     private final GamePlayerRepository playerRepository;
@@ -83,6 +84,9 @@ public class MarketService {
         int coins = request.coins() == null ? 0 : request.coins();
         if (total <= 0 && coins <= 0) {
             throw GameException.badRequest("NOTHING_TO_SEND", "Escolha quanto enviar.");
+        }
+        if (!target.getPlayerId().equals(village.getPlayerId())) {
+            accountLinks.requireNotLinked(ctx.player(), playerRepository.findById(target.getPlayerId()).orElseThrow(), "enviar recursos para");
         }
         if (coins > 0 && !target.getPlayerId().equals(village.getPlayerId())) {
             throw GameException.badRequest("COINS_OWN_VILLAGES_ONLY", "Moedas de ouro só viajam entre as suas aldeias.");
@@ -214,6 +218,9 @@ public class MarketService {
             throw GameException.badRequest("OWN_OFFER", "Esta oferta é desta aldeia.");
         }
         GameVillage seller = villageRepository.findById(offer.getVillageId()).orElseThrow(MarketService::offerNotFound);
+        if (seller.getPlayerId() != null && !seller.getPlayerId().equals(buyer.getPlayerId())) {
+            accountLinks.requireNotLinked(ctx.player(), playerRepository.findById(seller.getPlayerId()).orElseThrow(), "negociar com");
+        }
         Resources payment = single(offer.getWantResource(), offer.getWantAmount());
         if (!VillageEngine.canAfford(buyer, payment)) {
             throw GameException.conflict("NOT_ENOUGH_RESOURCES", "Recursos insuficientes.");

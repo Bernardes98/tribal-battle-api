@@ -127,3 +127,5 @@ databaseChangeLog:
       file: db/changelog/changes/054-world-fame.yaml
   - include:
       file: db/changelog/changes/055-sitter.yaml
+  - include:
+      file: db/changelog/changes/056-account-links.yaml

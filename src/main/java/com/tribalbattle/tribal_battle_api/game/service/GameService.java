@@ -60,6 +60,7 @@ public class GameService {
     private static final int BARBARIANS_PER_PLAYER = 3;
 
     private final GameAccess access;
+    private final AccountLinks accountLinks;
     private final GameWorldRepository worldRepository;
     private final GamePlayerRepository playerRepository;
     private final GameVillageRepository villageRepository;
@@ -142,6 +143,7 @@ public class GameService {
             // Lost every village: start over with a fresh one, keeping name and tribe.
             return settle(world, existing.get());
         }
+        accountLinks.requireSingleAccount(user, worldId);
 
         String name = requestedName == null || requestedName.isBlank()
                 ? user.getDisplayName()

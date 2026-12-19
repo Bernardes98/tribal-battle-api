@@ -66,6 +66,7 @@ public class WarService {
     private static final int MAX_MAP_RADIUS = 30;
 
     private final GameAccess access;
+    private final AccountLinks accountLinks;
     private final GameVillageRepository villageRepository;
     private final GamePlayerRepository playerRepository;
     private final GameCommandRepository commandRepository;
@@ -172,6 +173,10 @@ public class WarService {
 
         if (type == CommandType.ATTACK && origin.getPlayerId().equals(target.getPlayerId())) {
             throw GameException.badRequest("COMMAND_OWN_VILLAGE", "Você não pode atacar suas próprias aldeias.");
+        }
+        if (target.getPlayerId() != null && !target.getPlayerId().equals(origin.getPlayerId())) {
+            accountLinks.requireNotLinked(context.player(), playerRepository.findById(target.getPlayerId()).orElseThrow(),
+                    type == CommandType.ATTACK ? "atacar" : "apoiar");
         }
         if (type == CommandType.ATTACK && context.player().isOnVacationAt(context.now())) {
             throw GameException.conflict("VACATION_NO_ATTACK", "Você está de férias: ataques ficam bloqueados até a volta.");
