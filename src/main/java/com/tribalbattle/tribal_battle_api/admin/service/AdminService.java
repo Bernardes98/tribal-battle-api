@@ -94,6 +94,9 @@ public class AdminService {
     @Value("${app.multi-account.network-days:7}")
     private int networkDays;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.tribalbattle.tribal_battle_api.ops.ClientErrorRepository clientErrors;
+
     public AppUser requireAdmin(String authorizationHeader) {
         AppUser user = authService.requireUser(authService.requireBearerToken(authorizationHeader));
         if (!authService.isAdmin(user)) {
@@ -110,6 +113,7 @@ public class AdminService {
         return new AdminOverview(userRepository.count(), playerRepository.count(),
                 userRepository.countByBannedUntilAfter(Instant.now()),
                 reportRepository.countByStatus(GameAbuseReport.Status.OPEN),
+                clientErrors.countByResolvedAtIsNull(),
                 worldRepository.findAllByOrderByCreatedAtAsc().stream().map(this::toWorld).toList());
     }
 

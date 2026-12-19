@@ -1164,3 +1164,25 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
 - As mensagens saem numa thread própria, depois que a ação foi gravada: um serviço lento nunca atrasa um clique.
 - Configuração: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Sem as chaves, o servidor gera umas temporárias e mostra no log.
 - Testes: `WebPushCryptoTest`, e `PushIntegrationTest`, com um serviço de notificação falso que decifra o que recebe.
+
+## 69. Servidor tranquilo
+
+- **Erros do navegador** (pacote `ops`, tabela `client_error`, migração `061-client-errors`):
+  - `POST /api/v1/client-errors {message, stack, url, release, kind}`, sem login (com login, guarda quem viu); no máximo 20 por minuto por endereço (`RATE_LIMIT_CLIENT_ERRORS_PER_MINUTE`);
+  - erros iguais viram uma entrada só, com contagem e número de jogadores: a "impressão digital" ignora ids, números, linha/coluna e o hash do build;
+  - ignora ruído de extensões do navegador e o aviso do `ResizeObserver`; o endereço é guardado sem a query (tokens de links não vão parar no banco); no máximo 2000 tipos de erro;
+  - administração: `GET /api/v1/admin/client-errors?resolved=false|true`, `POST /api/v1/admin/client-errors/{id}/resolve`, `POST /api/v1/admin/client-errors/resolve-all`. Um erro resolvido que acontece de novo volta a ficar aberto. `GET /api/v1/admin/overview` traz `clientErrors`.
+  - Teste: `ClientErrorIntegrationTest`.
+- **Cópias de segurança e alertas** (`deploy/ops`, serviços `backup` e `watchdog` do `compose.yaml`):
+  - `backup.sh`: `pg_dump` todo dia às `BACKUP_TIME`, confere se a cópia abre, criptografa com `BACKUP_PASSPHRASE` (AES-256), guarda `BACKUP_KEEP_DAYS` dias e manda para um bucket S3 com rclone (`BACKUP_REMOTE`, `BACKUP_S3_*`). `backup.sh agora` faz uma cópia na hora;
+  - `restore.sh`: restaura um arquivo local ou da nuvem (`restore.sh nuvem` lista as cópias);
+  - `watchdog.sh`: confere a API (`/actuator/health/readiness`) e o site (`/healthz`) a cada minuto; avisa quando cai (3 falhas seguidas) e quando volta, com o tempo fora; avisa também disco acima de 90% e cópia com mais de 26 horas;
+  - `notify.sh`: avisos no Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) e/ou num webhook do Discord, Slack ou Google Chat (`ALERT_WEBHOOK_URL`).
+- **Teste de carga**: `loadtest/jogo.js` (k6). Cada usuário virtual cria uma conta, entra num mundo e joga: aldeia, filas, mapa, relatórios, ranking e construções. Num computador de 4 núcleos, com a API e o Postgres juntos:
+
+  | Jogadores ao mesmo tempo | Requisições/s | 95% das respostas em | Erros |
+  |---|---|---|---|
+  | 50 | 27 | 61 ms | 0% |
+  | 200 | 73 | 78 ms | 0% |
+
+- Como usar tudo isso: `DEPLOY.md`, seções 7 a 10.

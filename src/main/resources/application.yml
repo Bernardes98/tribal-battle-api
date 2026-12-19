@@ -92,6 +92,7 @@ app:
     register-per-minute: ${RATE_LIMIT_REGISTER_PER_MINUTE:5}
     password-reset-per-15-minutes: ${RATE_LIMIT_PASSWORD_RESET_PER_15_MINUTES:5}
     shared-create-per-minute: ${RATE_LIMIT_SHARED_CREATE_PER_MINUTE:60}
+    client-errors-per-minute: ${RATE_LIMIT_CLIENT_ERRORS_PER_MINUTE:20}
 
 management:
   endpoints:

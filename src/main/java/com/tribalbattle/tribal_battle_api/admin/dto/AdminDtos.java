@@ -9,7 +9,7 @@ public final class AdminDtos {
     private AdminDtos() {
     }
 
-    public record AdminOverview(long users, long players, long bannedUsers, long openReports, List<AdminWorld> worlds) {
+    public record AdminOverview(long users, long players, long bannedUsers, long openReports, long clientErrors, List<AdminWorld> worlds) {
     }
 
     public record AdminWorld(UUID id, String name, String slug, double speed, double unitSpeed, int size, long players,

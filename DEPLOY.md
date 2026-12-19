@@ -92,27 +92,83 @@ As mudanças no banco são aplicadas sozinhas quando a API sobe (Liquibase). Os 
 
 ## 7. Cópias de segurança
 
-Uma cópia do banco, num arquivo:
+O serviço `backup` copia o banco **todo dia às 4h** (horário de Brasília; mude com `BACKUP_TIME`). Antes de guardar, ele confere se a cópia abre. As cópias ficam 7 dias no servidor (`BACKUP_KEEP_DAYS`), no volume `backups`.
+
+### Mandar as cópias para a nuvem
+
+Uma cópia que só existe no servidor some junto com ele. Crie um bucket num armazenamento compatível com S3 e preencha no `.env`:
+
+| Serviço | `BACKUP_S3_PROVIDER` | `BACKUP_S3_ENDPOINT` |
+|---|---|---|
+| Cloudflare R2 (10 GB grátis) | `Cloudflare` | `https://ID-DA-CONTA.r2.cloudflarestorage.com` |
+| Backblaze B2 | `Other` | `https://s3.REGIAO.backblazeb2.com` |
+| AWS S3 | `AWS` | deixe vazio e ponha a região em `BACKUP_S3_REGION` |
+
+```
+BACKUP_REMOTE=nuvem:NOME-DO-BUCKET/tribal-battle
+BACKUP_S3_ACCESS_KEY=...
+BACKUP_S3_SECRET_KEY=...
+BACKUP_PASSPHRASE=uma-frase-longa-que-voce-guarda-em-outro-lugar
+```
+
+Com `BACKUP_PASSPHRASE`, as cópias saem do servidor criptografadas (AES-256). **Guarde essa senha fora do servidor**: sem ela, nenhuma cópia abre. Na nuvem, as cópias ficam 30 dias (`BACKUP_REMOTE_KEEP_DAYS`).
+
+Fazer uma cópia agora e ver se deu certo:
 
 ```bash
-cd ~/tribal-battle-api/deploy && docker compose exec -T postgres pg_dump -U tribal_battle -Fc tribal_battle > ~/backup-$(date +%F).dump
+docker compose run --rm backup /ops/backup.sh agora
 ```
 
-Para fazer isso todo dia às 4h, rode `crontab -e` e acrescente:
-
-```
-0 4 * * * cd ~/tribal-battle-api/deploy && docker compose exec -T postgres pg_dump -U tribal_battle -Fc tribal_battle > ~/backup-$(date +\%F).dump && find ~ -name 'backup-*.dump' -mtime +14 -delete
-```
-
-Copie esses arquivos para fora do servidor de vez em quando (outro computador, um armazenamento na nuvem).
-
-Para restaurar uma cópia (apaga os dados atuais):
+### Restaurar uma cópia (apaga os dados atuais)
 
 ```bash
-cd ~/tribal-battle-api/deploy && docker compose stop api && docker compose exec -T postgres pg_restore -U tribal_battle -d tribal_battle --clean --if-exists < ~/backup-AAAA-MM-DD.dump && docker compose start api
+docker compose exec backup ls /backups
 ```
 
-## 8. Quando algo não funciona
+```bash
+docker compose stop api
+```
+
+```bash
+docker compose run --rm backup /ops/restore.sh tribal-battle-AAAA-MM-DD_0400.dump.enc
+```
+
+```bash
+docker compose start api
+```
+
+Se o servidor inteiro se perdeu, num servidor novo: suba só o banco (`docker compose up -d postgres`), veja as cópias da nuvem com `docker compose run --rm backup /ops/restore.sh nuvem` e restaure com `docker compose run --rm backup /ops/restore.sh nuvem NOME-DO-ARQUIVO`. Depois, `docker compose up -d`.
+
+## 8. Avisos quando o jogo cai
+
+O serviço `watchdog` confere o jogo a cada minuto. Depois de 3 falhas seguidas, avisa que o jogo está **fora do ar**, e avisa de novo quando ele **volta**, dizendo quanto tempo ficou fora. Também avisa quando o disco passa de 90% e quando a última cópia de segurança tem mais de 26 horas.
+
+Os avisos vão para o Telegram ou para um canal do Discord/Slack:
+
+- **Telegram**: fale com o @BotFather, crie um bot e copie o token para `TELEGRAM_BOT_TOKEN`. Mande qualquer mensagem para o seu bot e descubra o seu número com o @userinfobot: ele vai em `TELEGRAM_CHAT_ID`.
+- **Discord**: no canal, *Editar canal → Integrações → Webhooks → Novo webhook*, copie a URL para `ALERT_WEBHOOK_URL`.
+
+Ao subir, o vigia manda "Vigia ligado": se a mensagem chegou, está tudo certo.
+
+O vigia roda no próprio servidor, então não avisa se o **servidor inteiro** cair. Para isso, cadastre o endereço `https://SEU-DOMINIO/healthz` num monitor de fora, grátis: UptimeRobot ou Better Stack. Eles conferem a cada 5 minutos e mandam e-mail ou mensagem.
+
+## 9. Erros no navegador dos jogadores
+
+Quando uma tela quebra no navegador de alguém, o site mostra "Algo deu errado nesta tela" com um botão para recarregar, e manda o erro para o servidor. Os erros aparecem em **Administração → Erros do site**, agrupados: o mesmo erro aparece uma vez, com quantas vezes aconteceu e para quantos jogadores. Marque como resolvido depois de corrigir; se ele voltar, reaparece.
+
+## 10. Teste de carga
+
+Para saber quantos jogadores o servidor aguenta, use o [k6](https://k6.io) com o roteiro `loadtest/jogo.js`. Cada usuário virtual cria uma conta, entra num mundo e joga: abre a aldeia, o mapa, os relatórios e o ranking, e manda construir.
+
+Rode de **outro computador**, contra um servidor de teste (não o de produção: o teste cria contas). No servidor de teste, ponha `RATE_LIMIT_ENABLED=false` no serviço `api` para o cadastro em massa não ser barrado.
+
+```bash
+docker run --rm -i -e BASE_URL=https://teste.seudominio.com.br -e USERS=100 -e DURATION=5m grafana/k6 run - < loadtest/jogo.js
+```
+
+No fim, o k6 mostra o tempo de resposta (`http_req_duration`: `p(95)` é o tempo em que 95% das respostas chegaram) e a taxa de erros (`http_req_failed`). O teste passa se 95% das respostas vierem em menos de 0,8 s e menos de 1% der erro. Aumente `USERS` até ele começar a falhar: esse é o limite do servidor.
+
+## 11. Quando algo não funciona
 
 - Ver o que a API está dizendo:
 

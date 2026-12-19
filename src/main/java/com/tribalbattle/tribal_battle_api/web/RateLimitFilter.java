@@ -48,6 +48,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Value("${app.rate-limit.shared-create-per-minute:60}")
     private int sharedCreatePerMinute;
 
+    @Value("${app.rate-limit.client-errors-per-minute:20}")
+    private int clientErrorsPerMinute;
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -157,6 +160,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
                     "password-reset",
                     Math.max(1, passwordResetPer15Minutes),
                     15 * 60_000L
+            );
+        }
+
+        if ("/api/v1/client-errors".equals(path)) {
+            return new Rule(
+                    "client-errors",
+                    Math.max(1, clientErrorsPerMinute),
+                    60_000
             );
         }
 

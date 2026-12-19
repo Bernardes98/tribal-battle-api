@@ -83,7 +83,56 @@ services:
     depends_on:
       - web
 
+  # Database copy every day, kept on the server and (with BACKUP_REMOTE) in the cloud.
+  backup:
+    build: ./ops
+    restart: unless-stopped
+    command: ["/ops/backup.sh"]
+    environment: &ops-env
+      PGHOST: postgres
+      PGUSER: tribal_battle
+      PGDATABASE: tribal_battle
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_TIME: ${BACKUP_TIME:-04:00}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      BACKUP_REMOTE_KEEP_DAYS: ${BACKUP_REMOTE_KEEP_DAYS:-30}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
+      BACKUP_NOTIFY_SUCCESS: ${BACKUP_NOTIFY_SUCCESS:-false}
+      # The cloud: an S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3, Wasabi...).
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      RCLONE_CONFIG_NUVEM_TYPE: s3
+      RCLONE_CONFIG_NUVEM_PROVIDER: ${BACKUP_S3_PROVIDER:-Other}
+      RCLONE_CONFIG_NUVEM_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_CONFIG_NUVEM_REGION: ${BACKUP_S3_REGION:-auto}
+      RCLONE_CONFIG_NUVEM_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:-}
+      RCLONE_CONFIG_NUVEM_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:-}
+      RCLONE_CONFIG_NUVEM_NO_CHECK_BUCKET: "true"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_NAME: ${ALERT_NAME:-Tribal Battle}
+    volumes:
+      - backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Warns on Telegram / Discord when the game goes down and when it comes back.
+  watchdog:
+    build: ./ops
+    restart: unless-stopped
+    command: ["/ops/watchdog.sh"]
+    environment:
+      <<: *ops-env
+      CHECK_INTERVAL: ${CHECK_INTERVAL:-60}
+      FAILS_BEFORE_ALERT: ${FAILS_BEFORE_ALERT:-3}
+    volumes:
+      - backups:/backups:ro
+    depends_on:
+      - web
+
 volumes:
+  backups:
   postgres_data:
   caddy_data:
   caddy_config:
