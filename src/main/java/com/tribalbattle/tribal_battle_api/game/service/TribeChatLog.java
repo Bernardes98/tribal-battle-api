@@ -21,15 +21,25 @@ public class TribeChatLog {
     private final GameTribeChatRepository chatRepository;
     private final GameTribeMemberRepository memberRepository;
     private final Clock gameClock;
+    private final com.tribalbattle.tribal_battle_api.realtime.RealtimeHub realtime;
 
     /** A system line in the tribe's chat, written by the game. Returns its id. */
     @Transactional
     public long system(UUID tribeId, String text) {
-        return chatRepository.save(GameTribeChatMessage.builder()
+        long id = chatRepository.save(GameTribeChatMessage.builder()
                 .tribeId(tribeId)
                 .body(text.length() > TribeChatService.MAX_LENGTH ? text.substring(0, TribeChatService.MAX_LENGTH) : text)
                 .createdAt(gameClock.instant())
                 .build()).getId();
+        announce(tribeId);
+        return id;
+    }
+
+    /** Tells the tribe's members online that the chat has a new line. */
+    public void announce(UUID tribeId) {
+        realtime.toPlayers(memberRepository.findAllByTribeId(tribeId).stream()
+                .map(com.tribalbattle.tribal_battle_api.game.entity.GameTribeMember::getPlayerId).toList(),
+                "chat", java.util.Map.of("tribeId", tribeId));
     }
 
     /** A system line in the tribe of this player, if they have one. */

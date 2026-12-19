@@ -1202,3 +1202,23 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
 - `combat`: sorte máxima, defesa básica da aldeia, bônus da Paliçada, noite, moral mínima, feridos e as regras de lealdade e Emissário.
 
 A resposta é calculada uma vez na subida do servidor.
+
+## 72. Tempo real
+
+`GET /api/v1/realtime` (com `Authorization: Bearer`) abre um fluxo `text/event-stream` (SSE) para a conta:
+
+- O primeiro evento é `hello`. Um comentário `ping` sai a cada 25 s (`app.realtime.heartbeat-ms`) para manter a ligação aberta. O fluxo dura 30 minutos e o site abre outro; cada conta pode ter até 6 fluxos (abas) abertos — o mais antigo fecha.
+- Os eventos só dizem **o que** mudou, com dados mínimos; o site busca os detalhes nos endpoints de sempre:
+
+  | Evento | Para quem | Dados |
+  |---|---|---|
+  | `attack` | o dono da aldeia atacada | `villageId` |
+  | `tribe-incoming` | os colegas de tribo do atacado | `villageId` |
+  | `report` | o dono do relatório novo | `kind`, `worldId` |
+  | `chat` | os membros da tribo (falas e avisos do sistema) | `tribeId` |
+  | `message` | os destinatários de uma mensagem | `worldId` |
+  | `support` | os colegas de tribo, num pedido de apoio | `villageId` |
+
+- Dentro de uma transação, o evento só sai depois do commit, para o site nunca buscar um dado que ainda não foi gravado.
+- Sem token ou com token inválido: 401.
+- Atrás de um proxy, o fluxo precisa passar sem buffer (o servidor envia `X-Accel-Buffering: no`; veja o nginx do front).

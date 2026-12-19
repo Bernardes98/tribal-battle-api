@@ -76,6 +76,7 @@ public class CommandProcessor {
     private final GameReportRepository reportRepository;
     private final GameTransportRepository transportRepository;
     private final ObjectMapper objectMapper;
+    private final com.tribalbattle.tribal_battle_api.realtime.RealtimeHub realtime;
     private final FeatRecorder featRecorder;
     private final GamePlayerItemRepository itemRepository;
     private final FarmResultRepository farmResultRepository;
@@ -106,8 +107,10 @@ public class CommandProcessor {
             TribeChatLog tribeChat,
             TribeBonusSync bonusSync,
             MissionTracker missionTracker,
-            ConquestRecorder conquestRecorder
+            ConquestRecorder conquestRecorder,
+            com.tribalbattle.tribal_battle_api.realtime.RealtimeHub realtime
     ) {
+        this.realtime = realtime;
         this.conquestRecorder = conquestRecorder;
         this.missionTracker = missionTracker;
         this.tribeChat = tribeChat;
@@ -628,6 +631,7 @@ public class CommandProcessor {
                 .payload(objectMapper.writeValueAsString(body))
                 .eventAt(at)
                 .build());
+        realtime.toPlayer(playerId, "report", java.util.Map.of("kind", kind, "worldId", worldId));
     }
 
     private VillageRef ref(GameVillage village) {

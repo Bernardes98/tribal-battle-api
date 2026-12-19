@@ -63,6 +63,7 @@ public class SupportRequestService {
     private final TribeChatLog tribeChat;
     private final TribePermissions permissions;
     private final com.tribalbattle.tribal_battle_api.push.PushService push;
+    private final com.tribalbattle.tribal_battle_api.realtime.RealtimeHub realtime;
 
     @Transactional
     public SupportRequestsResponse list(String authorizationHeader, UUID worldId) {
@@ -108,6 +109,7 @@ public class SupportRequestService {
                 + (clean.isEmpty() ? "." : ": " + clean));
         List<UUID> others = memberRepository.findAllByTribeId(member.getTribeId()).stream()
                 .map(GameTribeMember::getPlayerId).filter(id -> !id.equals(me.getId())).toList();
+        realtime.toPlayers(others, "support", java.util.Map.of("villageId", villageId));
         push.notifyAll(playerRepository.findAllById(others).stream().map(GamePlayer::getUserId).distinct().toList(),
                 com.tribalbattle.tribal_battle_api.push.PushKind.SUPPORT,
                 me.getName() + " pede apoio",

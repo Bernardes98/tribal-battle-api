@@ -48,6 +48,7 @@ public class TribeChatService {
     private final WordFilter wordFilter;
     private final GameTribeChatRepository chatRepository;
     private final GameTribeMemberRepository memberRepository;
+    private final TribeChatLog chatLog;
     private final GameTribeRepository tribeRepository;
     private final GamePlayerRepository playerRepository;
     private final GameReportRepository reportRepository;
@@ -166,6 +167,7 @@ public class TribeChatService {
                 .build());
         // Your own line counts as read.
         member.setChatReadId(saved.getId());
+        chatLog.announce(member.getTribeId());
         return saved;
     }
 

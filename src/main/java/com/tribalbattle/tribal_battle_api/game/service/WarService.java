@@ -77,6 +77,7 @@ public class WarService {
     private final TribeService tribeService;
     private final GameTribeMemberRepository memberRepository;
     private final com.tribalbattle.tribal_battle_api.push.PushService push;
+    private final com.tribalbattle.tribal_battle_api.realtime.RealtimeHub realtime;
 
     // ----------------------------------------------------------------- map
 
@@ -248,6 +249,14 @@ public class WarService {
                 .units(units)
                 .build());
 
+        if (type == CommandType.ATTACK && target.getPlayerId() != null) {
+            realtime.toPlayer(target.getPlayerId(), "attack", Map.of("villageId", target.getId()));
+            memberRepository.findById(target.getPlayerId()).ifPresent(member -> realtime.toPlayers(
+                    memberRepository.findAllByTribeId(member.getTribeId()).stream()
+                            .map(com.tribalbattle.tribal_battle_api.game.entity.GameTribeMember::getPlayerId)
+                            .filter(id -> !id.equals(target.getPlayerId())).toList(),
+                    "tribe-incoming", Map.of("villageId", target.getId())));
+        }
         if (type == CommandType.ATTACK && target.getPlayerId() != null) {
             playerRepository.findById(target.getPlayerId()).ifPresent(defender -> push.notify(defender.getUserId(),
                     com.tribalbattle.tribal_battle_api.push.PushKind.ATTACK,

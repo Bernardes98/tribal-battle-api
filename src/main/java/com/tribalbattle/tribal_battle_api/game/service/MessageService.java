@@ -64,6 +64,7 @@ public class MessageService {
     private final com.tribalbattle.tribal_battle_api.game.repository.GamePlayerBlockRepository blockRepository;
     private final TribePermissions permissions;
     private final com.tribalbattle.tribal_battle_api.push.PushService push;
+    private final com.tribalbattle.tribal_battle_api.realtime.RealtimeHub realtime;
 
     // ------------------------------------------------------------ messages
 
@@ -240,6 +241,7 @@ public class MessageService {
     }
 
     private void notifyPlayers(java.util.Collection<UUID> playerIds, String from, String subject, UUID worldId) {
+        realtime.toPlayers(playerIds, "message", java.util.Map.of("worldId", worldId));
         List<UUID> users = playerRepository.findAllById(playerIds).stream().map(GamePlayer::getUserId).distinct().toList();
         push.notifyAll(users, com.tribalbattle.tribal_battle_api.push.PushKind.MESSAGE,
                 "Mensagem de " + from, subject, "/mundo/" + worldId + "?ir=mensagens");
