@@ -61,6 +61,7 @@ public class GameService {
 
     private final GameAccess access;
     private final AccountLinks accountLinks;
+    private final com.tribalbattle.tribal_battle_api.auth.service.AccountSecurityService accountSecurity;
     private final GameWorldRepository worldRepository;
     private final GamePlayerRepository playerRepository;
     private final GameVillageRepository villageRepository;
@@ -132,6 +133,7 @@ public class GameService {
     @Transactional
     public PlayerResponse join(String authorizationHeader, UUID worldId, String requestedName) {
         AppUser user = requireUser(authorizationHeader);
+        accountSecurity.requireVerifiedEmail(user);
         GameWorld world = requireWorld(worldId);
         GameAccess.requireOpen(world);
 

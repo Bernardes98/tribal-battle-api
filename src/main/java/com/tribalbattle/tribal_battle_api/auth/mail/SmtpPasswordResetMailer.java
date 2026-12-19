@@ -27,8 +27,8 @@ public class SmtpPasswordResetMailer implements PasswordResetMailer {
     ) {
         String resetUrl = UriComponentsBuilder
                 .fromUriString(frontendBaseUrl)
-                .queryParam("resetToken", rawToken)
-                .fragment("account")
+                .path("/redefinir-senha")
+                .queryParam("token", rawToken)
                 .build()
                 .encode()
                 .toUriString();
@@ -36,12 +36,12 @@ public class SmtpPasswordResetMailer implements PasswordResetMailer {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(email);
-        message.setSubject("Reset your Tribal Battle password");
+        message.setSubject("Redefinir sua senha do Tribal Battle");
         message.setText(
-                "Hello " + displayName + ",\n\n" +
-                "Use the link below to reset your Tribal Battle password:\n\n" +
+                "Olá, " + displayName + "!\n\n" +
+                "Para criar uma senha nova no Tribal Battle, abra o link abaixo:\n\n" +
                 resetUrl + "\n\n" +
-                "If you did not request this change, you can ignore this email."
+                "Se você não pediu a troca de senha, ignore este e-mail."
         );
 
         mailSender.send(message);

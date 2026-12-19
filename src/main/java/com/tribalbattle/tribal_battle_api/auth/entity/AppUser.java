@@ -71,6 +71,22 @@ public class AppUser {
     @Column(name = "ban_reason", length = 200)
     private String banReason;
 
+    /** When the owner confirmed the e-mail; null until then. */
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
+    /** Base32 secret of the authenticator app; set while setting up or once enabled. */
+    @Column(name = "totp_secret", length = 64)
+    private String totpSecret;
+
+    /** When two-step verification was turned on; null when it is off. */
+    @Column(name = "totp_enabled_at")
+    private Instant totpEnabledAt;
+
+    public boolean isTwoFactorEnabled() {
+        return totpEnabledAt != null && totpSecret != null;
+    }
+
     public boolean isBannedAt(Instant now) {
         return bannedUntil != null && bannedUntil.isAfter(now);
     }

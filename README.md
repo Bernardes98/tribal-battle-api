@@ -1095,3 +1095,21 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
 - Variáveis em `deploy/.env.example`.
 - O IP do jogador chega à API num só valor de `X-Forwarded-For`, definido pelo nginx, que só aceita esse cabeçalho de proxies da rede interna. Assim o limite de cadastros e o controle de multi contas não são enganados por um cabeçalho forjado.
 - Integração contínua: `.github/workflows/ci.yml` roda os testes a cada push na `main` e em pull requests.
+
+## 65. Conta mais segura
+
+- **Confirmação de e-mail** (`AccountSecurityService`, tabela `email_verification_token`, migração `058-account-security`):
+  - o cadastro envia um link (`/confirmar-email?token=…`, vale 48 horas; só o hash SHA-256 fica guardado);
+  - `POST /auth/email/verify {token}` confirma; `POST /auth/email/resend` reenvia, no máximo uma vez por minuto (`429 EMAIL_RESEND_TOO_SOON`);
+  - com `app.auth.require-email-verification` (`REQUIRE_EMAIL_VERIFICATION`, padrão `false`), entrar num mundo sem confirmar → `403 EMAIL_NOT_VERIFIED`;
+  - contas criadas antes desta versão contam como confirmadas.
+- **Verificação em duas etapas** (TOTP, RFC 6238: 6 dígitos a cada 30 segundos, os mesmos do Google Authenticator):
+  - `POST /auth/2fa/setup` → chave e link `otpauth://` (o site mostra o QR code);
+  - `POST /auth/2fa/enable {code}` liga e devolve 8 **códigos de recuperação** (`XXXX-XXXX`, uso único, guardados como hash na tabela `app_user_recovery_code`);
+  - login com a verificação ligada: sem `code` → `401 TWO_FACTOR_REQUIRED`; código errado → `401 TWO_FACTOR_INVALID`. Aceita o código do aplicativo (com um passo de folga para relógio atrasado) ou um código de recuperação;
+  - `POST /auth/2fa/disable {password, code}` desliga; `POST /auth/2fa/recovery-codes {code}` gera códigos novos;
+  - `GET /auth/security` resume tudo; `GET /auth/me` traz `emailVerified` e `twoFactorEnabled`.
+- **Aviso de aparelho novo**: cada login guarda o aparelho (o `X-Device-Id`, ou o navegador quando falta) como hash com sal, na tabela `app_login_device`. Num aparelho que a conta nunca usou, sai um e-mail "Novo acesso à sua conta" com o navegador e o horário (ex.: "Chrome no Android"). O primeiro aparelho, o do cadastro, não gera aviso.
+- Os e-mails da conta (`AccountMailer`) saem numa thread própria: um servidor de e-mail lento ou fora do ar nunca atrasa nem derruba um login.
+- E-mails e mensagens de erro da conta agora em português. O link de "esqueci minha senha" abre `/redefinir-senha?token=…`.
+- Teste: `AccountSecurityIntegrationTest`.

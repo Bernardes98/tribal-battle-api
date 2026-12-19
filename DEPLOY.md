@@ -52,7 +52,8 @@ Abra o `.env` (por exemplo com `nano .env`) e preencha:
 | `POSTGRES_PASSWORD` | uma senha longa; gere com `openssl rand -base64 24` |
 | `MULTI_ACCOUNT_SALT` | gere com `openssl rand -hex 32` e **não mude depois** (mudar esquece os aparelhos já vistos) |
 | `ADMIN_EMAILS` | o seu e-mail; é a conta que abre o painel de administração |
-| `SMTP_*`, `MAIL_FROM` | um serviço de e-mail, para o "esqueci minha senha". Pode ficar para depois: o resto do jogo funciona sem |
+| `SMTP_*`, `MAIL_FROM` | um serviço de e-mail (Brevo, Amazon SES, Mailgun, o do seu domínio…), para confirmar contas, "esqueci minha senha" e avisos de acesso novo. Pode ficar para depois: o resto do jogo funciona sem |
+| `REQUIRE_EMAIL_VERIFICATION` | `true` depois que o e-mail estiver funcionando: a conta só entra num mundo após confirmar o e-mail, o que dificulta contas falsas em massa |
 
 ## 4. Subir
 

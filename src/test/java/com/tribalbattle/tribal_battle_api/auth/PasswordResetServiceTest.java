@@ -75,7 +75,7 @@ class PasswordResetServiceTest {
         );
 
         assertThat(response.message())
-                .contains("If an account exists");
+                .contains("Se existir uma conta");
 
         verify(passwordResetMailer, never())
                 .sendPasswordReset(

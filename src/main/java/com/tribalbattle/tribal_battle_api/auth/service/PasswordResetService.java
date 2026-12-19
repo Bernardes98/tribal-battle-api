@@ -58,7 +58,7 @@ public class PasswordResetService {
                 .ifPresent(user -> createAndSendToken(user, now));
 
         return new ForgotPasswordResponse(
-                "If an account exists for that email, a password reset link has been sent."
+                "Se existir uma conta com este e-mail, enviamos um link para criar uma senha nova."
         );
     }
 
@@ -91,7 +91,7 @@ public class PasswordResetService {
             throw new AuthException(
                     HttpStatus.BAD_REQUEST,
                     "NEW_PASSWORD_REUSED",
-                    "New password must be different from the current password."
+                    "A nova senha precisa ser diferente da atual."
             );
         }
 
@@ -109,7 +109,7 @@ public class PasswordResetService {
 
         return new ResetPasswordResponse(
                 revokedSessions,
-                "Password updated. Sign in again with your new password."
+                "Senha alterada. Entre de novo com a senha nova."
         );
     }
 
@@ -192,7 +192,7 @@ public class PasswordResetService {
         return new AuthException(
                 HttpStatus.BAD_REQUEST,
                 "PASSWORD_RESET_TOKEN_INVALID",
-                "This password reset link is invalid or has expired."
+                "Este link para trocar a senha expirou ou não vale mais."
         );
     }
 }

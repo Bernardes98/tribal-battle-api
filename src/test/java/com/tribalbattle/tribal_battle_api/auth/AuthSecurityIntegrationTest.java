@@ -247,7 +247,7 @@ class AuthSecurityIntegrationTest {
                 )
                 .andExpect(
                         jsonPath("$.message")
-                                .value("Your session has expired. Please sign in again.")
+                                .value("Sua sessão expirou. Entre de novo.")
                 );
     }
 

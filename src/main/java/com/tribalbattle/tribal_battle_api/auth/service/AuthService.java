@@ -42,6 +42,7 @@ public class AuthService {
     private final AppUserRepository userRepository;
     private final AppSessionRepository sessionRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AccountSecurityService accountSecurity;
 
     @Value("${app.auth.session-hours:168}")
     private long sessionHours;
@@ -102,7 +103,7 @@ public class AuthService {
             throw new AuthException(
                     HttpStatus.CONFLICT,
                     "ACCOUNT_ALREADY_EXISTS",
-                    "An account already exists for this email."
+                    "Já existe uma conta com este e-mail."
             );
         }
 
@@ -121,6 +122,8 @@ public class AuthService {
                 .build();
 
         userRepository.save(user);
+        accountSecurity.sendVerification(user);
+        accountSecurity.noteSignIn(user, userAgent);
 
         return createSession(
                 user,
@@ -163,6 +166,8 @@ public class AuthService {
             throw invalidCredentials();
         }
         requireNotBanned(user);
+        accountSecurity.checkSecondFactor(user, request.code());
+        accountSecurity.noteSignIn(user, userAgent);
 
         return createSession(
                 user,
@@ -314,7 +319,7 @@ public class AuthService {
             throw new AuthException(
                     HttpStatus.BAD_REQUEST,
                     "CURRENT_PASSWORD_INVALID",
-                    "Current password is incorrect."
+                    "A senha atual está incorreta."
             );
         }
 
@@ -325,7 +330,7 @@ public class AuthService {
             throw new AuthException(
                     HttpStatus.BAD_REQUEST,
                     "NEW_PASSWORD_REUSED",
-                    "New password must be different from the current password."
+                    "A nova senha precisa ser diferente da atual."
             );
         }
 
@@ -413,7 +418,7 @@ public class AuthService {
             throw new AuthException(
                     HttpStatus.UNAUTHORIZED,
                     "SESSION_EXPIRED",
-                    "Your session has expired. Please sign in again."
+                    "Sua sessão expirou. Entre de novo."
             );
         }
 
@@ -507,7 +512,9 @@ public class AuthService {
                 user.getEmail(),
                 user.getDisplayName(),
                 user.getCreatedAt(),
-                isAdmin(user)
+                isAdmin(user),
+                user.getEmailVerifiedAt() != null,
+                user.isTwoFactorEnabled()
         );
     }
 
@@ -591,7 +598,7 @@ public class AuthService {
         return new AuthException(
                 HttpStatus.UNAUTHORIZED,
                 "INVALID_CREDENTIALS",
-                "Invalid email or password."
+                "E-mail ou senha incorretos."
         );
     }
 
@@ -599,7 +606,7 @@ public class AuthService {
         return new AuthException(
                 HttpStatus.UNAUTHORIZED,
                 "AUTHENTICATION_REQUIRED",
-                "Sign in to continue."
+                "Entre na sua conta para continuar."
         );
     }
 
@@ -607,7 +614,7 @@ public class AuthService {
         return new AuthException(
                 HttpStatus.UNAUTHORIZED,
                 "SESSION_REVOKED",
-                "This session is no longer active. Please sign in again."
+                "Esta sessão foi encerrada. Entre de novo."
         );
     }
 
@@ -615,7 +622,7 @@ public class AuthService {
         return new AuthException(
                 HttpStatus.NOT_FOUND,
                 "SESSION_NOT_FOUND",
-                "Session was not found for this account."
+                "Sessão não encontrada nesta conta."
         );
     }
 }

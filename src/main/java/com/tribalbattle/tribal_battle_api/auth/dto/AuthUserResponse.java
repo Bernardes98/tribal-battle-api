@@ -8,6 +8,8 @@ public record AuthUserResponse(
         String email,
         String displayName,
         Instant createdAt,
-        boolean admin
+        boolean admin,
+        boolean emailVerified,
+        boolean twoFactorEnabled
 ) {
 }

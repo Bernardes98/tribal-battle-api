@@ -16,6 +16,9 @@ public record LoginRequest(
                 min = 8,
                 max = 72
         )
-        String password
+        String password,
+        /** Authenticator or recovery code, for accounts with two-step verification. */
+        @Size(max = 20)
+        String code
 ) {
 }

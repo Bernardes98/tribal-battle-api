@@ -51,6 +51,8 @@ app:
   auth:
     session-hours: ${AUTH_SESSION_HOURS:168}
     password-reset-minutes: ${PASSWORD_RESET_MINUTES:30}
+    # Accounts must confirm the e-mail before joining a world (needs working SMTP).
+    require-email-verification: ${REQUIRE_EMAIL_VERIFICATION:false}
   cloud:
     version-retention: ${CLOUD_VERSION_RETENTION:10}
   mail:
