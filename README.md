@@ -1186,3 +1186,8 @@ Um membro sob ataque pede à tribo que defenda uma aldeia. A tribo vê os pedido
   | 200 | 73 | 78 ms | 0% |
 
 - Como usar tudo isso: `DEPLOY.md`, seções 7 a 10.
+
+## 70. Inglês e espanhol
+
+- O site traduz as telas para inglês e espanhol no navegador (veja "Inglês e espanhol" no README do front). Nomes de edifícios, tropas, pesquisas, missões, conquistas e eventos que a API envia em português são traduzidos pelo dicionário do site, então a API não mudou.
+- Continuam em português: os e-mails (confirmação, senha nova, aparelho novo), as notificações push e as mensagens de erro da API.
