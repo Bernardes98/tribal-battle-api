@@ -16,13 +16,13 @@ import java.util.UUID;
 public class TribeHistory {
 
     public enum Kind {
-        FOUNDED, JOINED, LEFT, KICKED, ROLE, RECRUITING, CONQUERED, LOST, RELATION, SKILL
+        FOUNDED, JOINED, LEFT, KICKED, ROLE, RECRUITING, CONQUERED, LOST, RELATION, SKILL, WAR
     }
 
     /** Kinds behind each filter of the history screen. */
     public static final Map<String, List<String>> FILTERS = Map.of(
             "MEMBERS", names(Kind.FOUNDED, Kind.JOINED, Kind.LEFT, Kind.KICKED, Kind.ROLE, Kind.RECRUITING),
-            "WAR", names(Kind.CONQUERED, Kind.LOST),
+            "WAR", names(Kind.CONQUERED, Kind.LOST, Kind.WAR),
             "DIPLOMACY", names(Kind.RELATION),
             "SKILLS", names(Kind.SKILL));
 

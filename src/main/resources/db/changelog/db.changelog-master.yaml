@@ -143,3 +143,5 @@ databaseChangeLog:
       file: db/changelog/changes/062-seasons.yaml
   - include:
       file: db/changelog/changes/063-diplomacy.yaml
+  - include:
+      file: db/changelog/changes/064-wars.yaml

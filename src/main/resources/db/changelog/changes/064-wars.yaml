@@ -1,0 +1,53 @@
+databaseChangeLog:
+  - changeSet:
+      id: 064-wars
+      author: claude
+      changes:
+        - createTable:
+            tableName: game_tribe_war
+            columns:
+              - column: { name: id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_tribe_war } }
+              - column: { name: world_id, type: UUID, constraints: { nullable: false } }
+              - column: { name: tribe_a, type: UUID, constraints: { nullable: false } }
+              - column: { name: tribe_b, type: UUID, constraints: { nullable: false } }
+              - column: { name: tag_a, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: tag_b, type: VARCHAR(10), constraints: { nullable: false } }
+              - column: { name: name_a, type: VARCHAR(60), constraints: { nullable: false } }
+              - column: { name: name_b, type: VARCHAR(60), constraints: { nullable: false } }
+              - column: { name: declared_by, type: VARCHAR(50), constraints: { nullable: false } }
+              - column: { name: reason, type: VARCHAR(200) }
+              - column: { name: started_at, type: TIMESTAMP WITH TIME ZONE, constraints: { nullable: false } }
+              - column: { name: ended_at, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: end_reason, type: VARCHAR(20) }
+              - column: { name: peace_offer_tribe, type: UUID }
+              - column: { name: attacks_a, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: attacks_b, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: kills_a, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: kills_b, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: loot_a, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: loot_b, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: conquests_a, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: conquests_b, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+        - createIndex:
+            tableName: game_tribe_war
+            indexName: idx_game_tribe_war_world
+            columns:
+              - column: { name: world_id }
+        - createTable:
+            tableName: game_tribe_war_player
+            columns:
+              - column: { name: war_id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_tribe_war_player } }
+              - column: { name: player_id, type: UUID, constraints: { primaryKey: true, primaryKeyName: pk_game_tribe_war_player } }
+              - column: { name: side, type: CHAR(1), constraints: { nullable: false } }
+              - column: { name: player_name, type: VARCHAR(50), constraints: { nullable: false } }
+              - column: { name: kills, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: loot, type: BIGINT, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: conquests, type: INTEGER, defaultValueNumeric: 0, constraints: { nullable: false } }
+  - changeSet:
+      id: 064-wars-side-varchar
+      author: claude
+      changes:
+        - modifyDataType:
+            tableName: game_tribe_war_player
+            columnName: side
+            newDataType: VARCHAR(1)

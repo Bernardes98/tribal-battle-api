@@ -85,6 +85,7 @@ public class CommandProcessor {
     private final TribeBonusSync bonusSync;
     private final MissionTracker missionTracker;
     private final ConquestRecorder conquestRecorder;
+    private final WarScore warScore;
     private final ReentrantLock lock = new ReentrantLock();
 
     /** Luck source; replaceable in tests. */
@@ -108,10 +109,12 @@ public class CommandProcessor {
             TribeBonusSync bonusSync,
             MissionTracker missionTracker,
             ConquestRecorder conquestRecorder,
+            WarScore warScore,
             com.tribalbattle.tribal_battle_api.realtime.RealtimeHub realtime
     ) {
         this.realtime = realtime;
         this.conquestRecorder = conquestRecorder;
+        this.warScore = warScore;
         this.missionTracker = missionTracker;
         this.tribeChat = tribeChat;
         this.bonusSync = bonusSync;
@@ -425,6 +428,10 @@ public class CommandProcessor {
         if (outcome.battle()) {
             featRecorder.record(command.getWorldId(), defenderBefore.playerId(), at, 0, population(attackerLost), 0, 0);
         }
+        // Score of a declared war between the two tribes
+        warScore.attack(origin.getPlayerId(), defenderBefore.playerId(),
+                outcome.battle() ? population(defenderLost) : 0, outcome.battle() ? population(attackerLost) : 0,
+                loot[0] + loot[1] + loot[2], conquered);
         // Daily and weekly missions
         if (outcome.battle() && outcome.attackerWon()) {
             missionTracker.add(origin.getPlayerId(), Missions.Metric.WIN, 1, at);

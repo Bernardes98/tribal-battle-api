@@ -1254,3 +1254,19 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
   - `POST /api/v1/game/diplomacy/proposals/{id}/accept`: só a tribo que recebeu.
   - `DELETE /api/v1/game/diplomacy/proposals/{id}?tribeId=`: recusa (tribo que recebeu) ou retira (tribo que propôs).
 - Dissolver uma tribo apaga as propostas dela.
+
+## 76. Guerras declaradas
+
+- Quem tem a permissão Diplomacia declara guerra a outra tribo do mundo, com um motivo opcional (até 200 letras). Só pode haver uma guerra ativa entre duas tribos.
+- Ao declarar, as duas tribos passam a se marcar como inimigas e as propostas de acordo entre elas são canceladas.
+- **Placar:** cada ataque entre membros das duas tribos conta para o lado de quem atacou: ataques, tropas derrotadas (população das tropas mortas, atacando ou defendendo), saque e aldeias tomadas. Cada jogador também soma o que fez pelo seu lado, e a página mostra os 5 melhores de cada lado.
+- **Paz:** um lado oferece paz e o outro aceita (ou recusa). Quem ofereceu pode retirar a oferta. Com a paz, a guerra termina e as marcações de inimigo das duas tribos somem.
+- Se uma das tribos for dissolvida, a guerra termina sozinha. Nomes e siglas ficam guardados, para a guerra antiga continuar legível.
+- Declaração, oferta de paz, recusa e fim (com o placar final) ficam no Histórico das duas tribos, com o novo tipo `WAR` (filtro Guerra), e também aparecem no chat da tribo.
+- **Endpoints:**
+  - `GET /api/v1/game/worlds/{worldId}/wars`: as guerras ativas do mundo e as 20 últimas encerradas;
+  - `GET /api/v1/game/tribes/{tribeId}/wars`: todas as guerras de uma tribo;
+  - `GET /api/v1/game/wars/{warId}`: uma guerra com os dois lados (`a` declarou, `b` recebeu), `mySide`, `canAct` e `peaceOfferedBy`;
+  - `POST /api/v1/game/tribes/{tribeId}/wars` com `{otherTribeId, reason}`: 201. 409 `WAR_EXISTS` se já estão em guerra;
+  - `POST /api/v1/game/wars/{warId}/peace?tribeId=`: oferece paz, ou aceita a do outro lado. 409 `PEACE_PENDING` se a sua tribo já ofereceu;
+  - `DELETE /api/v1/game/wars/{warId}/peace?tribeId=`: retira a sua oferta ou recusa a do outro lado.

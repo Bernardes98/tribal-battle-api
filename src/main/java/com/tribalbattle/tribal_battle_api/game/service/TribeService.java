@@ -69,6 +69,7 @@ public class TribeService {
     private final GameTribeInviteRepository inviteRepository;
     private final GameTribeRelationRepository relationRepository;
     private final com.tribalbattle.tribal_battle_api.game.repository.GameTribeProposalRepository proposalRepository;
+    private final TribeWarService wars;
     private final MessageService messageService;
     private final TribeChatLog tribeChat;
     private final TribeHistory history;
@@ -644,6 +645,7 @@ public class TribeService {
     }
 
     private void delete(GameTribe tribe) {
+        wars.dissolved(tribe.getId());
         messageService.deleteForum(tribe.getId());
         List<GameTribeMember> members = memberRepository.findAllByTribeId(tribe.getId());
         memberRepository.deleteAll(members);
