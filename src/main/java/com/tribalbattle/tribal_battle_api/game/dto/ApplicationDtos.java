@@ -31,7 +31,9 @@ public final class ApplicationDtos {
             long points,
             int rank,
             /** Your pending application to this tribe, if any. */
-            UUID myApplicationId
+            UUID myApplicationId,
+            /** The tribe's crest. */
+            ProfileDtos.CrestDto crest
     ) {
     }
 

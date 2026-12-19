@@ -64,6 +64,8 @@ class TribeApplicationIntegrationTest {
         JsonNode list = json(perform(get(recruiting), ana));
         assertThat(list.get("inTribe").asBoolean()).isFalse();
         assertThat(list.get("tribes").toString()).contains(tribeId).contains(otherTribe);
+        // Each tribe on the list carries its crest, so the list can draw it.
+        list.get("tribes").forEach(t -> assertThat(t.get("crest").get("shape").isTextual()).isTrue());
 
         // Ana applies to both; twice to the same tribe is refused.
         JsonNode applied = json(apply(ana, tribeId, "Jogo todo dia").andExpect(status().isOk()));

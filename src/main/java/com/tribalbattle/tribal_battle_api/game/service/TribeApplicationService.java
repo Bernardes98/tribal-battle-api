@@ -189,7 +189,7 @@ public class TribeApplicationService {
                         t.getId(), t.getName(), t.getTag(), t.getRecruitText(),
                         memberRepository.countByTribeId(t.getId()), TribeService.MAX_MEMBERS,
                         tribePoints.get(t.getId()), byPoints.indexOf(t.getId()) + 1,
-                        myPending.get(t.getId())))
+                        myPending.get(t.getId()), TribeService.tribeCrest(t)))
                 .toList();
 
         List<GameTribeApplication> mine = applicationRepository.findAllByPlayerIdOrderByCreatedAtDesc(me.getId(), PageRequest.of(0, HISTORY));

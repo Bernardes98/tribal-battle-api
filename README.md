@@ -1237,3 +1237,7 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
   - `GET /api/v1/account/seasons`: as molduras da conta, as escolhidas e as temporadas abertas.
   - `PUT /api/v1/account/frames` com `{profileFrameId, crestFrameId}` (null tira a moldura): só molduras da própria conta (404 `FRAME_NOT_FOUND`) e cada uma no seu lugar (400 `FRAME_KIND`).
 - O perfil do jogador (`GET /api/v1/game/players/{id}`) traz `frames` com as molduras que a conta dele escolheu; `WorldResponse` traz `season` e `seasonEndsAt`.
+
+## 74. Brasão na lista de recrutamento
+
+- `GET /api/v1/game/worlds/{worldId}/recruiting` agora traz o `crest` de cada tribo (mesmo formato do brasão no perfil da tribo), para a lista de tribos recrutando desenhar o brasão ao lado do nome.
