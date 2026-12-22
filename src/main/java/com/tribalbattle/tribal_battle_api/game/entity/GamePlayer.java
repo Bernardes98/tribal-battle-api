@@ -127,6 +127,10 @@ public class GamePlayer {
         return featuredMedals == null || featuredMedals.isBlank() ? java.util.List.of() : java.util.List.of(featuredMedals.split(","));
     }
 
+    /** When the player last opened this world; drives the "welcome back" summary. */
+    @Column(name = "last_visit_at")
+    private Instant lastVisitAt;
+
     /** Code of the achievement whose title the player shows; null = none. */
     @Column(length = 40)
     private String title;

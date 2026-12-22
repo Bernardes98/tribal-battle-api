@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 070-last-visit
+      author: claude
+      changes:
+        - addColumn:
+            tableName: game_player
+            columns:
+              - column: { name: last_visit_at, type: TIMESTAMP WITH TIME ZONE }

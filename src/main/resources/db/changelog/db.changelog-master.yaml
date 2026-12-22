@@ -155,3 +155,5 @@ databaseChangeLog:
       file: db/changelog/changes/068-profile-wall.yaml
   - include:
       file: db/changelog/changes/069-mentions-reactions.yaml
+  - include:
+      file: db/changelog/changes/070-last-visit.yaml

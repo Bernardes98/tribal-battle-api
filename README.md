@@ -1327,3 +1327,8 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
 - Citações: o chat aceita `quoteId` (id da linha) e o fórum `quoteId` (id do post, no mesmo tópico). As respostas trazem `quote` (`author`, `excerpt` com até 120 caracteres). Erros: `CHAT_QUOTE_NOT_FOUND`, `FORUM_QUOTE_NOT_FOUND`.
 - Reações: `POST /worlds/{id}/reactions` `{target, code}` liga ou desliga a sua reação. `target` é `CHAT:<id>` ou `FORUM:<id>` (só da sua tribo); `code` é SWORD, SHIELD, CROWN, FIRE, LAUGH ou TOAST. Linhas do chat e posts do fórum trazem `reactions` (`code`, `count`, `mine`, `who`). Reagir no chat avisa a tribo para atualizar.
 - Changelog 069: colunas `quote_id` em `game_tribe_chat` e `quote_post_id` em `game_forum_post`, e a tabela `game_reaction`.
+
+## 84. Bem-vindo de volta
+
+- `POST /worlds/{id}/visit` registra a visita (coluna `last_visit_at`, changelog 070; um substituto não conta). Se a visita anterior foi há 24 horas ou mais, responde `show: true` com `awayHours`, `defensesWon`, `defensesLost`, `attacksMade` (relatórios desde a última visita) e `todos`.
+- Cada item de `todos` tem `kind`: ATTACKS (ataques a caminho, com a primeira aldeia alvo), LOST (defesas perdidas), REPORTS (não lidos), DAILY (baú disponível), QUESTS (recompensas prontas), FULL (armazém acima de 90%) e IDLE (aldeia sem construção na fila). Mais `count`, `villageId` e `villageName`, quando houver aldeia. No máximo 12 itens.
