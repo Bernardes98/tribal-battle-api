@@ -64,6 +64,7 @@ public class MessageService {
     private final com.tribalbattle.tribal_battle_api.game.repository.GamePlayerBlockRepository blockRepository;
     private final TribePermissions permissions;
     private final com.tribalbattle.tribal_battle_api.push.PushService push;
+    private final SocialService social;
     private final com.tribalbattle.tribal_battle_api.realtime.RealtimeHub realtime;
 
     // ------------------------------------------------------------ messages
@@ -284,12 +285,14 @@ public class MessageService {
                 .createdAt(now)
                 .lastPostAt(now)
                 .build());
-        postRepository.save(GameForumPost.builder()
+        GameForumPost first = postRepository.save(GameForumPost.builder()
                 .topicId(topic.getId())
                 .authorPlayerId(member.player().getId())
                 .body(wordFilter.clean(request.body().trim()))
                 .createdAt(now)
                 .build());
+        social.notifyMentions(topic.getTribeId(), member.player(), first.getBody(), "fórum: " + topic.getTitle(),
+                "/?forum=" + topic.getId());
         return topicOf(topic, member);
     }
 
@@ -301,15 +304,26 @@ public class MessageService {
 
     @Transactional
     public TopicResponse post(String authorizationHeader, UUID topicId, String body) {
+        return post(authorizationHeader, topicId, body, null);
+    }
+
+    @Transactional
+    public TopicResponse post(String authorizationHeader, UUID topicId, String body, UUID quoteId) {
         GameForumTopic topic = requireTopic(topicId);
         ForumMember member = forumMember(authorizationHeader, topic.getTribeId());
+        if (quoteId != null && postRepository.findById(quoteId).filter(q -> q.getTopicId().equals(topic.getId())).isEmpty()) {
+            throw GameException.notFound("FORUM_QUOTE_NOT_FOUND", "A mensagem citada não está neste tópico.");
+        }
         Instant now = access.now();
-        postRepository.save(GameForumPost.builder()
+        GameForumPost saved = postRepository.save(GameForumPost.builder()
                 .topicId(topic.getId())
                 .authorPlayerId(member.player().getId())
                 .body(wordFilter.clean(body.trim()))
                 .createdAt(now)
+                .quotePostId(quoteId)
                 .build());
+        social.notifyMentions(topic.getTribeId(), member.player(), saved.getBody(), "fórum: " + topic.getTitle(),
+                "/?forum=" + topic.getId());
         topic.setLastPostAt(now);
         topicRepository.save(topic);
         return topicOf(topic, member);
@@ -403,13 +417,17 @@ public class MessageService {
         Map<UUID, GamePlayer> players = players(java.util.stream.Stream.concat(
                 java.util.stream.Stream.of(topic.getAuthorPlayerId()),
                 posts.stream().map(GameForumPost::getAuthorPlayerId)).collect(Collectors.toSet()));
+        var quotes = social.forumQuotes(posts.stream().map(GameForumPost::getQuotePostId).toList());
+        var reactions = social.reactions(posts.stream().map(p -> "FORUM:" + p.getId()).toList(), member.player().getId());
         return new TopicResponse(
                 topic.getId(),
                 topic.getTribeId(),
                 topic.getTitle(),
                 ref(topic.getAuthorPlayerId(), players),
                 posts.stream()
-                        .map(p -> new MessageResponse(p.getId(), ref(p.getAuthorPlayerId(), players), p.getBody(), p.getCreatedAt()))
+                        .map(p -> new MessageResponse(p.getId(), ref(p.getAuthorPlayerId(), players), p.getBody(), p.getCreatedAt(),
+                                p.getQuotePostId() == null ? null : quotes.get(p.getQuotePostId()),
+                                reactions.getOrDefault("FORUM:" + p.getId(), List.of())))
                         .toList(),
                 canDelete(topic, member)
         );

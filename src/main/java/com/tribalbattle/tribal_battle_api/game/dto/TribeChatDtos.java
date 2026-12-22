@@ -12,7 +12,7 @@ public final class TribeChatDtos {
     private TribeChatDtos() {
     }
 
-    public record ChatPostRequest(@NotBlank @Size(max = 500) String body) {
+    public record ChatPostRequest(@NotBlank @Size(max = 500) String body, Long quoteId) {
     }
 
     public record ChatMessageResponse(
@@ -25,7 +25,10 @@ public final class TribeChatDtos {
             boolean mine,
             Instant createdAt,
             /** The report shared with this line, or null. */
-            SharedReportRef report
+            SharedReportRef report,
+            /** The line this one answers, or null. */
+            SocialDtos.QuoteRef quote,
+            List<SocialDtos.ReactionCount> reactions
     ) {
     }
 

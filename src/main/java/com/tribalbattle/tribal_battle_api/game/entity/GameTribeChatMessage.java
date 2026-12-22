@@ -45,4 +45,8 @@ public class GameTribeChatMessage {
     /** A report shared with this line, or null. */
     @Column(name = "shared_report_id")
     private UUID sharedReportId;
+
+    /** The line this one answers, quoted above it; null = none. */
+    @Column(name = "quote_id")
+    private Long quoteId;
 }

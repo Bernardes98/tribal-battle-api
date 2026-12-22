@@ -1320,3 +1320,10 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
 - Mural: `GET /players/{id}/wall` (últimas 50 mensagens, com `open`, `canWrite` e `canDelete` por mensagem), `POST /players/{id}/wall` `{text}` e `DELETE /players/{id}/wall/{postId}` (o dono ou quem escreveu).
 - Erros: `WALL_CLOSED`, `WALL_BLOCKED` (o dono bloqueou quem escreve), `WALL_TOO_FAST` (30 s entre mensagens no mesmo mural), `WALL_EMPTY`, `WALL_TOO_LONG` (300), `WALL_NOT_YOURS`. O texto passa pelo filtro de palavras, e o dono recebe o evento `wall` em tempo real.
 - Changelog 068: colunas `featured_medals` e `wall_open` em `game_player`, e a tabela `game_wall_post`.
+
+## 83. Menções, reações e citações
+
+- Menções: "@Nome" de um membro da tribo no chat (`POST /worlds/{id}/tribe-chat`) ou no fórum (novo tópico e respostas) avisa a pessoa com o evento em tempo real `mention` (`from`, `where`, `text`) e uma notificação push. Vale o nome inteiro, sem diferença de maiúsculas, e nunca o próprio autor.
+- Citações: o chat aceita `quoteId` (id da linha) e o fórum `quoteId` (id do post, no mesmo tópico). As respostas trazem `quote` (`author`, `excerpt` com até 120 caracteres). Erros: `CHAT_QUOTE_NOT_FOUND`, `FORUM_QUOTE_NOT_FOUND`.
+- Reações: `POST /worlds/{id}/reactions` `{target, code}` liga ou desliga a sua reação. `target` é `CHAT:<id>` ou `FORUM:<id>` (só da sua tribo); `code` é SWORD, SHIELD, CROWN, FIRE, LAUGH ou TOAST. Linhas do chat e posts do fórum trazem `reactions` (`code`, `count`, `mine`, `who`). Reagir no chat avisa a tribo para atualizar.
+- Changelog 069: colunas `quote_id` em `game_tribe_chat` e `quote_post_id` em `game_forum_post`, e a tabela `game_reaction`.

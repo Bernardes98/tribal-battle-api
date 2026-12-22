@@ -139,7 +139,7 @@ public class MessageController {
             @PathVariable UUID topicId,
             @Valid @RequestBody ReplyRequest request
     ) {
-        return service.post(authorization, topicId, request.body());
+        return service.post(authorization, topicId, request.body(), request.quoteId());
     }
 
     @DeleteMapping("/forum/{topicId}")

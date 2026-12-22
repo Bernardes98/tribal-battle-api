@@ -153,3 +153,5 @@ databaseChangeLog:
       file: db/changelog/changes/067-merchant.yaml
   - include:
       file: db/changelog/changes/068-profile-wall.yaml
+  - include:
+      file: db/changelog/changes/069-mentions-reactions.yaml

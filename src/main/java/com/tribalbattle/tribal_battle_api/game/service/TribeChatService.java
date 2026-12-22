@@ -46,6 +46,7 @@ public class TribeChatService {
 
     private final GameAccess access;
     private final WordFilter wordFilter;
+    private final SocialService social;
     private final GameTribeChatRepository chatRepository;
     private final GameTribeMemberRepository memberRepository;
     private final TribeChatLog chatLog;
@@ -85,6 +86,11 @@ public class TribeChatService {
 
     @Transactional
     public ChatMessageResponse post(String authorizationHeader, UUID worldId, String text) {
+        return post(authorizationHeader, worldId, text, null);
+    }
+
+    @Transactional
+    public ChatMessageResponse post(String authorizationHeader, UUID worldId, String text, Long quoteId) {
         GamePlayer me = player(authorizationHeader, worldId);
         GameTribeMember member = memberRepository.findById(me.getId())
                 .orElseThrow(() -> GameException.conflict("CHAT_NO_TRIBE", "Entre numa tribo para usar o chat."));
@@ -92,7 +98,12 @@ public class TribeChatService {
         if (body.isEmpty()) {
             throw GameException.badRequest("CHAT_EMPTY", "Escreva alguma coisa.");
         }
-        return toResponses(List.of(write(me, member, body, null)), me).get(0);
+        if (quoteId != null && chatRepository.findById(quoteId).filter(q -> q.getTribeId().equals(member.getTribeId())).isEmpty()) {
+            throw GameException.notFound("CHAT_QUOTE_NOT_FOUND", "A mensagem citada não está no chat da tribo.");
+        }
+        GameTribeChatMessage line = write(me, member, body, null, quoteId);
+        social.notifyMentions(member.getTribeId(), me, line.getBody(), "chat da tribo", "/?chat=1");
+        return toResponses(List.of(line), me).get(0);
     }
 
     /**
@@ -128,7 +139,7 @@ public class TribeChatService {
                 .eventAt(report.getEventAt())
                 .sharedAt(access.now())
                 .build());
-        return toResponses(List.of(write(me, member, body, shared.getId())), me).get(0);
+        return toResponses(List.of(write(me, member, body, shared.getId(), null)), me).get(0);
     }
 
     /** A report shared in your tribe's chat. Only current members can open it. */
@@ -154,7 +165,7 @@ public class TribeChatService {
                 });
     }
 
-    private GameTribeChatMessage write(GamePlayer me, GameTribeMember member, String body, UUID sharedReportId) {
+    private GameTribeChatMessage write(GamePlayer me, GameTribeMember member, String body, UUID sharedReportId, Long quoteId) {
         if (sharedReportId == null) {
             checkCooldown(me);
         }
@@ -164,6 +175,7 @@ public class TribeChatService {
                 .body(wordFilter.clean(body))
                 .createdAt(access.now())
                 .sharedReportId(sharedReportId)
+                .quoteId(quoteId)
                 .build());
         // Your own line counts as read.
         member.setChatReadId(saved.getId());
@@ -208,13 +220,17 @@ public class TribeChatService {
         Map<UUID, GameSharedReport> reports = sharedReportRepository.findAllById(lines.stream()
                         .map(GameTribeChatMessage::getSharedReportId).filter(java.util.Objects::nonNull).distinct().toList())
                 .stream().collect(Collectors.toMap(GameSharedReport::getId, Function.identity()));
+        var quotes = social.chatQuotes(lines.stream().map(GameTribeChatMessage::getQuoteId).toList());
+        var reactions = social.reactions(lines.stream().map(l -> "CHAT:" + l.getId()).toList(), me.getId());
         return lines.stream().map(line -> {
             GamePlayer author = line.getPlayerId() == null ? null : authors.get(line.getPlayerId());
             GameSharedReport report = line.getSharedReportId() == null ? null : reports.get(line.getSharedReportId());
             return new ChatMessageResponse(line.getId(), line.getPlayerId(),
                     author == null ? null : author.getName(), line.getBody(), line.getPlayerId() == null,
                     me.getId().equals(line.getPlayerId()), line.getCreatedAt(),
-                    report == null ? null : new SharedReportRef(report.getId(), report.getKind(), report.getTitle()));
+                    report == null ? null : new SharedReportRef(report.getId(), report.getKind(), report.getTitle()),
+                    line.getQuoteId() == null ? null : quotes.get(line.getQuoteId()),
+                    reactions.getOrDefault("CHAT:" + line.getId(), List.of()));
         }).toList();
     }
 }

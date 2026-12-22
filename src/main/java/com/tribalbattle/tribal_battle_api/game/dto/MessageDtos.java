@@ -39,7 +39,9 @@ public final class MessageDtos {
     }
 
     public record ReplyRequest(
-            @NotBlank @Size(max = 5000) String body
+            @NotBlank @Size(max = 5000) String body,
+            /** Forum only: the post this one quotes. */
+            UUID quoteId
     ) {
     }
 
@@ -67,7 +69,14 @@ public final class MessageDtos {
     public record ThreadListResponse(long unread, List<ThreadSummary> threads) {
     }
 
-    public record MessageResponse(UUID id, PlayerRef author, String body, Instant createdAt) {
+    public record MessageResponse(UUID id, PlayerRef author, String body, Instant createdAt,
+                                  /** Forum only: the quoted post, or null. */
+                                  SocialDtos.QuoteRef quote,
+                                  /** Forum only: reactions; empty in private messages. */
+                                  List<SocialDtos.ReactionCount> reactions) {
+        public MessageResponse(UUID id, PlayerRef author, String body, Instant createdAt) {
+            this(id, author, body, createdAt, null, List.of());
+        }
     }
 
     public record ThreadResponse(

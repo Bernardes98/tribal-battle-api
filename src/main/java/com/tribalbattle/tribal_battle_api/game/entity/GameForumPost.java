@@ -40,4 +40,8 @@ public class GameForumPost {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /** The post this one answers, quoted above it; null = none. */
+    @Column(name = "quote_post_id")
+    private UUID quotePostId;
 }

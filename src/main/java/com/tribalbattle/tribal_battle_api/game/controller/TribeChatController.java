@@ -58,7 +58,7 @@ public class TribeChatController {
             @PathVariable UUID worldId,
             @Valid @RequestBody ChatPostRequest request
     ) {
-        return service.post(authorization, worldId, request.body());
+        return service.post(authorization, worldId, request.body(), request.quoteId());
     }
 
     @PostMapping("/read")
