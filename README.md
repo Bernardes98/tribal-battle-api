@@ -1306,3 +1306,10 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
 ## 80. Relatórios de defesa com a aldeia
 
 - Cada item da lista de relatórios (`GET /worlds/{id}/reports`) ganhou `villageId`: nos relatórios de defesa, a sua aldeia que foi atacada (nos outros, `null`). O jogo usa isso para mostrar a aldeia ferida depois de uma defesa perdida.
+
+## 81. Mercador viajante
+
+- O mercador visita cada mundo por 3 horas a cada 8 (o horário depende do mundo). As três ofertas de cada visita são iguais para todos e saem de uma semente do mundo com o número da visita: dar 500, 1.000 ou 2.000 de um recurso e receber 1,5× a 1,9× de outro.
+- `GET /villages/{id}/merchant`: `present`, `name`, `leavesAt`, `nextVisitAt` e `offers` (com `stockLeft`, `taken` e `affordable` para esta aldeia).
+- `POST /villages/{id}/merchant/{offer}`: faz a troca. Erros: `MERCHANT_AWAY`, `MERCHANT_TAKEN` (já trocou nesta visita), `MERCHANT_SOLD_OUT` (estoque do mundo acabou: 30, 20 e 10), `NOT_ENOUGH_RESOURCES`.
+- Tabela `game_merchant_deal` (changelog 067) guarda cada troca, com uma por jogador, visita e oferta. Mundos sem eventos não têm mercador.
