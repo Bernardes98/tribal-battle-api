@@ -1313,3 +1313,10 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
 - `GET /villages/{id}/merchant`: `present`, `name`, `leavesAt`, `nextVisitAt` e `offers` (com `stockLeft`, `taken` e `affordable` para esta aldeia).
 - `POST /villages/{id}/merchant/{offer}`: faz a troca. Erros: `MERCHANT_AWAY`, `MERCHANT_TAKEN` (já trocou nesta visita), `MERCHANT_SOLD_OUT` (estoque do mundo acabou: 30, 20 e 10), `NOT_ENOUGH_RESOURCES`.
 - Tabela `game_merchant_deal` (changelog 067) guarda cada troca, com uma por jogador, visita e oferta. Mundos sem eventos não têm mercador.
+
+## 82. Perfil: medalhas em destaque e mural
+
+- `PUT /worlds/{id}/profile` aceita `featured` (até 3 códigos de medalhas já ganhas; erro `PROFILE_FEATURED`) e `wallOpen`. A resposta e o perfil público (`GET /players/{id}`) trazem `featured`.
+- Mural: `GET /players/{id}/wall` (últimas 50 mensagens, com `open`, `canWrite` e `canDelete` por mensagem), `POST /players/{id}/wall` `{text}` e `DELETE /players/{id}/wall/{postId}` (o dono ou quem escreveu).
+- Erros: `WALL_CLOSED`, `WALL_BLOCKED` (o dono bloqueou quem escreve), `WALL_TOO_FAST` (30 s entre mensagens no mesmo mural), `WALL_EMPTY`, `WALL_TOO_LONG` (300), `WALL_NOT_YOURS`. O texto passa pelo filtro de palavras, e o dono recebe o evento `wall` em tempo real.
+- Changelog 068: colunas `featured_medals` e `wall_open` em `game_player`, e a tabela `game_wall_post`.

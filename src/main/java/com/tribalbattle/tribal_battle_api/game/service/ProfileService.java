@@ -27,6 +27,9 @@ public class ProfileService {
     private final GameAccess access;
     private final WordFilter wordFilter;
     private final GamePlayerRepository playerRepository;
+    private final com.tribalbattle.tribal_battle_api.game.repository.GamePlayerAchievementRepository achievementRepository;
+
+    public static final int MAX_FEATURED = 3;
 
     @Transactional(readOnly = true)
     public ProfileResponse profile(String authorizationHeader, UUID worldId) {
@@ -54,6 +57,22 @@ public class ProfileService {
         if (request.about() != null) {
             player.setAbout(wordFilter.clean(clean(request.about(), MAX_ABOUT, "PROFILE_ABOUT", "O texto tem no máximo " + MAX_ABOUT + " caracteres.")));
         }
+        if (request.featured() != null) {
+            java.util.Set<String> unlocked = achievementRepository.findAllByPlayerId(player.getId()).stream()
+                    .map(com.tribalbattle.tribal_battle_api.game.entity.GamePlayerAchievement::getCode)
+                    .collect(java.util.stream.Collectors.toSet());
+            java.util.List<String> featured = request.featured().stream().filter(java.util.Objects::nonNull).distinct().toList();
+            if (featured.size() > MAX_FEATURED) {
+                throw GameException.badRequest("PROFILE_FEATURED", "Escolha no máximo " + MAX_FEATURED + " medalhas para destacar.");
+            }
+            if (!unlocked.containsAll(featured)) {
+                throw GameException.badRequest("PROFILE_FEATURED", "Só dá para destacar medalhas que você já ganhou.");
+            }
+            player.setFeaturedMedals(featured.isEmpty() ? null : String.join(",", featured));
+        }
+        if (request.wallOpen() != null) {
+            player.setWallOpen(request.wallOpen());
+        }
         playerRepository.save(player);
         return response(player);
     }
@@ -69,6 +88,6 @@ public class ProfileService {
 
     private static ProfileResponse response(GamePlayer player) {
         return new ProfileResponse(player.getId(), player.getName(), CrestDto.of(Crest.parse(player.getCrest(), player.getId())), player.getMotto(),
-                player.getAbout(), OPTIONS);
+                player.getAbout(), player.featured(), player.wallIsOpen(), OPTIONS);
     }
 }

@@ -19,10 +19,11 @@ public final class ProfileDtos {
     }
 
     /** Any field left null stays as it is. */
-    public record ProfileRequest(CrestRequest crest, String motto, String about) {
+    public record ProfileRequest(CrestRequest crest, String motto, String about, List<String> featured, Boolean wallOpen) {
     }
 
-    public record ProfileResponse(java.util.UUID playerId, String name, CrestDto crest, String motto, String about, CrestOptions options) {
+    public record ProfileResponse(java.util.UUID playerId, String name, CrestDto crest, String motto, String about,
+                                  List<String> featured, boolean wallOpen, CrestOptions options) {
     }
 
     public record CrestOptions(List<String> shapes, List<String> patterns, List<String> symbols, int colors,

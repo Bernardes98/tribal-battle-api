@@ -110,6 +110,23 @@ public class GamePlayer {
     @Column(length = 500)
     private String about;
 
+    /** Up to three medal codes shown on top of the profile, comma separated; null = none. */
+    @Column(name = "featured_medals", length = 130)
+    private String featuredMedals;
+
+    /** Whether other players may write on this player's profile wall. */
+    @Builder.Default
+    @Column(name = "wall_open", nullable = false)
+    private Boolean wallOpen = true;
+
+    public boolean wallIsOpen() {
+        return !Boolean.FALSE.equals(wallOpen);
+    }
+
+    public java.util.List<String> featured() {
+        return featuredMedals == null || featuredMedals.isBlank() ? java.util.List.of() : java.util.List.of(featuredMedals.split(","));
+    }
+
     /** Code of the achievement whose title the player shows; null = none. */
     @Column(length = 40)
     private String title;

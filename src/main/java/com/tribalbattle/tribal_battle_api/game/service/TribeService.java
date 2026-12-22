@@ -430,7 +430,8 @@ public class TribeService {
                 viewer.getId().equals(player.getId()),
                 blockRepository.existsByPlayerIdAndBlockedId(viewer.getId(), player.getId()),
                 seasons.framesOf(player.getUserId()),
-                friends.status(viewer, player.getId())
+                friends.status(viewer, player.getId()),
+                player.featured()
         );
     }
 

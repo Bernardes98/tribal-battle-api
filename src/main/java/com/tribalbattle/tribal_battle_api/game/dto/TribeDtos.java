@@ -118,7 +118,9 @@ public final class TribeDtos {
             /** Season frames the player's account chose to show. */
             SeasonDtos.Frames frames,
             /** Whether the viewer and this player are friends, or asked to be. */
-            FriendDtos.FriendStatus friend
+            FriendDtos.FriendStatus friend,
+            /** Medal codes the player chose to show first, up to three. */
+            java.util.List<String> featured
     ) {
     }
 
