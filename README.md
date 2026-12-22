@@ -1302,3 +1302,7 @@ Uma temporada é um mundo com `season_number` e `season_ends_at`. Ela é criada 
 - Coordenadas como `500|500`, `500 500`, `500,500` ou `(500|500) K55` são lidas como um ponto do mapa: a resposta traz `x` e `y` e as aldeias num raio de 3 campos, da mais perto para a mais longe.
 - Menos de 2 letras devolvem listas vazias. `%` e `_` contam como letras normais.
 - Cada jogador vem com tribo, pontos e aldeias. Cada tribo vem com brasão e número de membros. Cada aldeia vem com coordenadas, pontos, dono e tribo do dono (sem dono quando é bárbara).
+
+## 80. Relatórios de defesa com a aldeia
+
+- Cada item da lista de relatórios (`GET /worlds/{id}/reports`) ganhou `villageId`: nos relatórios de defesa, a sua aldeia que foi atacada (nos outros, `null`). O jogo usa isso para mostrar a aldeia ferida depois de uma defesa perdida.

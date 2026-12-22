@@ -319,7 +319,7 @@ public final class GameDtos {
      * home, null when it carried nothing back.
      */
     public record ReportSummary(UUID id, String kind, String title, Instant eventAt, boolean read, boolean starred,
-                                String result, Long loot, Long lootCapacity) {
+                                String result, Long loot, Long lootCapacity, UUID villageId) {
     }
 
     /** Ids to delete, or to star / unstar. */

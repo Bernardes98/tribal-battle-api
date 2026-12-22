@@ -491,7 +491,7 @@ public class WarService {
         boolean attacker = ATTACKER_KINDS.contains(report.getKind());
         if (!attacker && !DEFENDER_KINDS.contains(report.getKind())) {
             return new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(),
-                    report.getReadAt() != null, report.isStarred(), null, null, null);
+                    report.getReadAt() != null, report.isStarred(), null, null, null, null);
         }
         JsonNode body = objectMapper.readTree(report.getPayload());
         Long loot = null;
@@ -502,7 +502,17 @@ public class WarService {
             capacity = haul.path("capacity").asLong(0);
         }
         return new ReportSummary(report.getId(), report.getKind(), report.getTitle(), report.getEventAt(),
-                report.getReadAt() != null, report.isStarred(), result(report.getKind(), body), loot, capacity);
+                report.getReadAt() != null, report.isStarred(), result(report.getKind(), body), loot, capacity,
+                // Defense reports name the reader's own village, so the game can show it hurt.
+                attacker ? null : uuidOrNull(body.path("defender").path("id").asText(null)));
+    }
+
+    private static UUID uuidOrNull(String text) {
+        try {
+            return text == null ? null : UUID.fromString(text);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /** GREEN, YELLOW or RED from the reader's side of the battle; null when the report is not a battle. */
